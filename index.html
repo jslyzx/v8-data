@@ -253,7 +253,7 @@ td.num,.th-num{text-align:right;font-variant-numeric:tabular-nums}
 }
 .rwc-tag .rwc-sub{display:block;font-size:10px;font-weight:600;color:var(--text-3);margin-top:3px;letter-spacing:0;text-shadow:none}
 /* hover/focus: brighten + enlarge; dim the rest when the cloud is hovered */
-.rwc:hover .rwc-tag{filter:brightness(.5) saturate(.6)}
+.rwc.focusing .rwc-tag{filter:brightness(.45) saturate(.55)}
 .rwc-tag:hover,.rwc-tag.focus{
   filter:none!important;background:color-mix(in srgb,var(--c) 22%,rgba(16,25,36,.7))!important;
   box-shadow:0 0 30px color-mix(in srgb,var(--c) 70%,transparent)!important;
@@ -1246,15 +1246,24 @@ const RISK_DETAIL={
 };
 
 // Distribute N points evenly on a unit sphere surface using the Fibonacci
-// sphere algorithm. Each point → {lat, lon} (radians). The animation driver
-// rotates `lon` over time around the vertical axis to make words orbit.
+// sphere algorithm. Each point → {lat, lon} (radians). The whole cloud is
+// then tilted ~20° so neither pole sits dead-on the rotation axis/line of
+// sight — without this the topmost & bottommost words never appear to move.
+const RWC_TILT = 0.35; // ~20° tilt of the spin axis away from vertical
 function riskSpherePoints(n){
   const pts=[]; const ga=Math.PI*(3-Math.sqrt(5)); // golden angle
   for(let i=0;i<n;i++){
     const y=1-(i/(n-1||1))*2;     // y from 1 → -1
     const r=Math.sqrt(1-y*y);     // radius at this latitude
     const theta=ga*i;
-    pts.push({lat:Math.asin(y), lon:theta}); // lat in [-π/2,π/2], lon in [0,2π)
+    const lat=Math.asin(y), lon=theta; // lat in [-π/2,π/2], lon in [0,2π)
+    // cartesian on unit sphere, then apply tilt rotation about X axis so the
+    // spin axis tilts forward → every point (incl. former poles) now orbits.
+    const x0=r*Math.cos(lon), y0=y, z0=r*Math.sin(lon);
+    const ct=Math.cos(RWC_TILT), st=Math.sin(RWC_TILT);
+    const y1=y0*ct - z0*st, z1=y0*st + z0*ct;
+    // store as cartesian unit-vector so the driver can spin around the new Y
+    pts.push({x:x0, y:y1, z:z1});
   }
   return pts;
 }
@@ -1304,7 +1313,7 @@ VIEWS.risk = ()=>{
           const p=pts[idx];
           const name=r.title.replace(/\s*等.*$/,'').replace(/仅剩.*$/,'').trim() || r.title;
           const fs=Math.round(13 + meta.weight*3.2); // weight → font size
-          return `<div class="rwc-tag" data-i="${idx}" data-lat="${p.lat.toFixed(4)}" data-lon="${p.lon.toFixed(4)}"
+          return `<div class="rwc-tag" data-i="${idx}" data-x="${p.x.toFixed(4)}" data-y="${p.y.toFixed(4)}" data-z="${p.z.toFixed(4)}"
               style="--c:${meta.color};font-size:${fs}px">
             ${name}<span class="rwc-sub">${meta.label}</span>
           </div>`;
@@ -1391,7 +1400,7 @@ function openRiskDetail(idx){
 VIEWS.risk.charts=()=>{
   const cloud=$('#riskCloud'); if(!cloud) return;
   const tags=$$('.rwc-tag',cloud).map(el=>({
-    el, lat:Number(el.dataset.lat), lon:Number(el.dataset.lon)
+    el, x:Number(el.dataset.x), y:Number(el.dataset.y), z:Number(el.dataset.z)
   }));
   // orbit radius scales with container width; clamp to keep words inside
   const R=Math.min(cloud.clientWidth*0.36, 188);
@@ -1400,34 +1409,36 @@ VIEWS.risk.charts=()=>{
 
   function frame(now){
     const dt=Math.min(0.05,(now-last)/1000); last=now;
+    // spin every point around the (tilted) Y axis via Rodrigues' formula.
+    // Unlike a plain lon offset, this also moves the poles → no static words.
     if(!paused) rot += dt*0.5; // radians/sec around vertical axis
+    const c=Math.cos(rot), s=Math.sin(rot);
     for(const t of tags){
-      const lon=t.lon+rot;
-      const cl=Math.cos(t.lat), sl=Math.sin(t.lat);
-      const cln=Math.cos(lon), sln=Math.sin(lon);
-      // project unit-sphere point to screen + depth
-      const x=cx+R*cl*sln;          // horizontal screen pos
-      const y=cy-R*sl*0.92;          // vertical (slightly squashed for perspective)
-      const z=cl*cln;                // +1 front, -1 back
-      const front=z>=0;
-      // depth-based scale & opacity
-      const sc=0.55+0.6*Math.max(0,z);   // front ~1.15, edge ~0.55
-      const op=front?(0.55+0.45*z):(0.12+0.12*(1+z)); // back dimmer
-      t.el.style.left=x+'px';
-      t.el.style.top=y+'px';
+      // rotate unit-vector about Y: (x,y,z) → (x·c+z·s, y, -x·s+z·c)
+      const X=t.x*c + t.z*s, Y=t.y, Z=-t.x*s + t.z*c;
+      // project to screen + depth (slight vertical squash for perspective)
+      const px=cx+R*X;
+      const py=cy-R*Y*0.92;
+      const front=Z>=0;
+      // depth-based scale & opacity: front words large & bright, back faded
+      const sc=0.55+0.6*Math.max(0,Z);        // front ~1.15, edge ~0.55
+      const op=front?(0.55+0.45*Z):(0.12+0.12*(1+Z)); // back dimmer
+      t.el.style.left=px+'px';
+      t.el.style.top=py+'px';
       t.el.style.transform=`translate(-50%,-50%) scale(${sc.toFixed(3)})`;
       t.el.style.opacity=op.toFixed(3);
-      t.el.style.zIndex=front?(100+Math.round(z*50)):0;
+      t.el.style.zIndex=front?(100+Math.round(Z*50)):0;
       t.el.style.pointerEvents=front?'auto':'none';
     }
     raf=requestAnimationFrame(frame);
   }
-  // hover pauses rotation & focuses; dim-others handled by CSS .rwc:hover
-  cloud.addEventListener('mouseenter',()=>paused=true);
-  cloud.addEventListener('mouseleave',()=>paused=false);
+  // Pause + dim-others only while hovering a specific word (not the whole
+  // area), so the cloud keeps spinning until you actually pick a word.
+  let focusing=false;
+  function setFocus(on){ focusing=on; cloud.classList.toggle('focusing',on); }
   tags.forEach(t=>{
-    t.el.addEventListener('mouseenter',()=>t.el.classList.add('focus'));
-    t.el.addEventListener('mouseleave',()=>t.el.classList.remove('focus'));
+    t.el.addEventListener('mouseenter',()=>{ paused=true;  setFocus(true);  t.el.classList.add('focus'); });
+    t.el.addEventListener('mouseleave',()=>{ paused=false; setFocus(false); t.el.classList.remove('focus'); });
     t.el.addEventListener('click',()=>openRiskDetail(Number(t.el.dataset.i)));
   });
   // start once layout settled
