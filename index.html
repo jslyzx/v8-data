@@ -1,0 +1,2539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>药房数智化运营决策平台 · MVP</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+/* ===== Design tokens (DM-1 Deep Cyan) ===== */
+:root{
+  --bg:#0f1a24; --bg-elev:#162235; --surface:#1a2735; --surface-2:#212f40;
+  --border:#2a3a4d; --border-light:#33465c;
+  --text:#e6edf3; --text-2:#9ab0c8; --text-3:#687890;
+  --accent:#37DCF2; --accent-2:#1B6B7A; --accent-soft:rgba(55,220,242,.12);
+  --primary:#37DCF2;
+  --green:#3DDC84; --amber:#FFB74D; --red:#FF6B6B; --purple:#B388FF; --blue:#5B9DFF;
+  --radius:10px; --radius-sm:6px;
+  --shadow:0 4px 20px rgba(0,0,0,.35);
+  --sidebar-w:240px; --topbar-h:60px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--font);background:var(--bg);color:var(--text);
+  font-size:14px;line-height:1.55;overflow:hidden;
+}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:var(--border-light);border-radius:4px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== Layout ===== */
+.app{display:flex;height:100vh}
+.sidebar{
+  width:var(--sidebar-w);background:var(--bg-elev);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;flex-shrink:0;z-index:10;
+}
+.logo{height:var(--topbar-h);display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--border)}
+.logo-mark{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:800;color:#0a1628;font-size:16px}
+.logo-title{font-size:15px;font-weight:700;color:var(--text)}
+.logo-sub{font-size:11px;color:var(--text-3);margin-top:-2px}
+.nav{flex:1;overflow-y:auto;padding:12px 10px}
+.nav-group-label{font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.08em;padding:14px 12px 6px}
+.nav-item{
+  display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:var(--radius-sm);
+  color:var(--text-2);font-size:13.5px;cursor:pointer;transition:.15s;margin-bottom:2px;width:100%;text-align:left;
+}
+.nav-item:hover{background:var(--surface);color:var(--text)}
+.nav-item.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.nav-icon{width:18px;height:18px;flex-shrink:0;opacity:.9}
+.nav-badge{margin-left:auto;background:var(--red);color:#fff;font-size:10px;padding:1px 7px;border-radius:10px;font-weight:700}
+.sidebar-foot{padding:12px 16px;border-top:1px solid var(--border);font-size:11px;color:var(--text-3);display:flex;align-items:center;gap:8px}
+.dot-live{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.topbar{
+  height:var(--topbar-h);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 24px;gap:16px;background:var(--bg-elev);
+}
+.crumb{font-size:13px;color:var(--text-3)}
+.crumb b{color:var(--text);font-weight:600}
+.topbar-spacer{flex:1}
+.search{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);padding:7px 12px;border-radius:var(--radius-sm);width:240px}
+.search input{background:none;border:none;outline:none;color:var(--text);font-size:13px;width:100%}
+.search input::placeholder{color:var(--text-3)}
+.icon-btn{width:36px;height:36px;border-radius:var(--radius-sm);background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--text-2);position:relative}
+.icon-btn:hover{color:var(--accent);border-color:var(--accent-2)}
+.icon-btn .dot{position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--red)}
+.avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--purple),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff}
+.content{flex:1;overflow-y:auto;padding:24px}
+.view{display:none;animation:fade .25s}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ===== Cards & widgets ===== */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.card-title{font-size:14px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px}
+.card-title .tag{font-size:10px;font-weight:600;padding:2px 7px;border-radius:10px;background:var(--accent-soft);color:var(--accent)}
+.card-sub{font-size:11px;color:var(--text-3)}
+.grid{display:grid;gap:16px}
+
+/* KPI */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.kpi.green::before{background:var(--green)}.kpi.amber::before{background:var(--amber)}.kpi.red::before{background:var(--red)}.kpi.purple::before{background:var(--purple)}
+.kpi-label{font-size:12px;color:var(--text-2);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.kpi-val{font-size:26px;font-weight:700;color:var(--text);letter-spacing:-.5px}
+.kpi-val .unit{font-size:13px;color:var(--text-2);font-weight:500;margin-left:2px}
+.kpi-trend{font-size:11px;margin-top:6px;display:flex;align-items:center;gap:4px}
+.up{color:var(--green)}.down{color:var(--red)}
+.spark{position:absolute;right:14px;bottom:12px;opacity:.55}
+
+/* Chart */
+.chart{width:100%;height:300px}
+.chart-sm{height:240px}.chart-lg{height:340px}
+
+/* Table */
+.tbl-wrap{overflow-x:auto;border-radius:var(--radius-sm)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--surface-2);color:var(--text-2);font-weight:600;text-align:left;padding:11px 14px;border-bottom:1px solid var(--border);white-space:nowrap}
+th:first-child{border-top-left-radius:var(--radius-sm)}th:last-child{border-top-right-radius:var(--radius-sm)}
+td{padding:11px 14px;border-bottom:1px solid var(--border);color:var(--text)}
+tbody tr:hover{background:var(--surface-2)}
+td.num,.th-num{text-align:right;font-variant-numeric:tabular-nums}
+
+/* Badges / pills */
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:10px}
+.b-green{background:rgba(61,220,132,.15);color:var(--green)}
+.b-amber{background:rgba(255,183,77,.15);color:var(--amber)}
+.b-red{background:rgba(255,107,107,.15);color:var(--red)}
+.b-blue{background:rgba(91,157,255,.15);color:var(--blue)}
+.b-gray{background:var(--surface-2);color:var(--text-2)}
+.b-accent{background:var(--accent-soft);color:var(--accent)}
+
+/* Progress bar */
+.bar{height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden;width:100%}
+.bar>span{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.bar.green>span{background:var(--green)}.bar.amber>span{background:var(--amber)}.bar.red>span{background:var(--red)}
+
+/* AI insight card */
+.ai-card{background:linear-gradient(135deg,rgba(55,220,242,.08),rgba(27,107,122,.05));border:1px solid var(--accent-2);border-radius:var(--radius);padding:18px}
+.ai-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ai-avatar{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center}
+.ai-title{font-weight:700;color:var(--accent);font-size:14px}
+.ai-body{color:var(--text);font-size:13.5px;line-height:1.75}
+.ai-body p{margin-bottom:10px}
+.ai-body .hi{color:var(--accent);font-weight:600}
+.ai-body .neg{color:var(--red);font-weight:600}
+.ai-body .pos{color:var(--green);font-weight:600}
+.suggest-list{margin-top:8px}
+.suggest{display:flex;gap:10px;padding:10px 12px;background:var(--surface);border-radius:var(--radius-sm);margin-bottom:8px;border-left:3px solid var(--accent);font-size:13px}
+.suggest .num{color:var(--accent);font-weight:700;flex-shrink:0}
+.btn{padding:8px 16px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;border:1px solid var(--border);background:var(--surface);color:var(--text);transition:.15s}
+.btn:hover{border-color:var(--accent-2);color:var(--accent)}
+.btn.primary{background:var(--accent);color:#0a1628;border-color:var(--accent)}
+.btn.primary:hover{background:var(--accent);color:#0a1628;opacity:.9}
+.btn-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+
+/* ===== AI Q&A chat panel (追问 AI) ===== */
+.qa-panel{margin-top:14px;border:1px solid var(--accent-2);border-radius:var(--radius);overflow:hidden;max-height:0;opacity:0;transition:max-height .3s,opacity .25s}
+.qa-panel.open{max-height:640px;opacity:1}
+.qa-head{display:flex;align-items:center;gap:9px;padding:12px 14px;background:linear-gradient(135deg,rgba(55,220,242,.08),transparent);border-bottom:1px solid var(--border)}
+.qa-head .qa-orb{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.qa-head .qa-orb svg{width:14px;height:14px}
+.qa-head .qa-title{font-size:13px;font-weight:600;color:var(--accent)}
+.qa-head .qa-sub{font-size:11px;color:var(--text-3)}
+.qa-head .qa-close{margin-left:auto;width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--text-3)}
+.qa-head .qa-close:hover{background:var(--surface-2);color:var(--red)}
+.qa-messages{padding:14px;max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.qa-msg{display:flex;gap:9px;max-width:88%;animation:fade .25s}
+.qa-msg.user{align-self:flex-end;flex-direction:row-reverse}
+.qa-msg .qa-ava{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:700}
+.qa-msg.ai .qa-ava{background:linear-gradient(135deg,var(--accent),var(--purple));color:#0a1628}
+.qa-msg.user .qa-ava{background:var(--surface-2);color:var(--text-2)}
+.qa-msg .qa-bubble{padding:9px 13px;border-radius:11px;font-size:13px;line-height:1.7}
+.qa-msg.ai .qa-bubble{background:var(--surface-2);border:1px solid var(--border);border-top-left-radius:3px;color:var(--text)}
+.qa-msg.user .qa-bubble{background:var(--accent-2);color:var(--text);border-top-right-radius:3px}
+.qa-bubble .hi{color:var(--accent);font-weight:600}
+.qa-bubble .pos{color:var(--green);font-weight:600}
+.qa-bubble .neg{color:var(--red);font-weight:600}
+.qa-typing{display:inline-flex;gap:4px;padding:4px 0}
+.qa-typing span{width:7px;height:7px;border-radius:50%;background:var(--text-3);animation:qabounce 1.2s infinite}
+.qa-typing span:nth-child(2){animation-delay:.2s}.qa-typing span:nth-child(3){animation-delay:.4s}
+@keyframes qabounce{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+.qa-quick{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
+.qa-quick .q{font-size:11.5px;padding:5px 11px;border-radius:13px;background:var(--surface-2);border:1px solid var(--border);color:var(--text-2);cursor:pointer;transition:.15s}
+.qa-quick .q:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.qa-input-row{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--border);background:var(--surface)}
+.qa-input{flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;font-family:inherit;outline:none}
+.qa-input:focus{border-color:var(--accent)}
+.qa-input::placeholder{color:var(--text-3)}
+.qa-send{padding:9px 16px;border-radius:8px;background:var(--accent);color:#0a1628;border:none;font-weight:600;font-size:13px;display:flex;align-items:center;gap:5px}
+.qa-send:hover{opacity:.92}.qa-send:disabled{opacity:.4;cursor:not-allowed}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px}
+.tab{padding:9px 14px;font-size:13px;color:var(--text-2);border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}
+.tab.active{color:var(--accent);border-color:var(--accent);font-weight:600}
+.tab:hover{color:var(--text)}
+
+/* Risk item */
+.risk{display:flex;gap:14px;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;border-left:4px solid var(--amber)}
+.risk.high{border-left-color:var(--red)}.risk.mid{border-left-color:var(--amber)}.risk.low{border-left-color:var(--green)}
+.risk-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px}
+.risk.high .risk-icon{background:rgba(255,107,107,.15);color:var(--red)}
+.risk.mid .risk-icon{background:rgba(255,183,77,.15);color:var(--amber)}
+.risk.low .risk-icon{background:rgba(61,220,132,.15);color:var(--green)}
+.risk-body{flex:1}
+.risk-title{font-weight:600;color:var(--text);font-size:13.5px;margin-bottom:4px}
+.risk-meta{font-size:12px;color:var(--text-3);margin-bottom:6px}
+.risk-ai{font-size:12.5px;color:var(--text-2);background:var(--surface-2);padding:8px 10px;border-radius:var(--radius-sm);margin-top:8px;line-height:1.6}
+.risk-ai b{color:var(--accent)}
+
+/* ===== Risk sphere (风险预警 · 绕球旋转词云) ===== */
+.rwc-wrap{position:relative;background:radial-gradient(120% 120% at 50% 40%,rgba(55,220,242,.08),transparent 62%),var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px;overflow:hidden}
+.rwc{position:relative;height:480px;user-select:none}
+.rwc-bg{position:absolute;inset:0;pointer-events:none;background:
+  radial-gradient(closest-side,rgba(55,220,242,.12),transparent 70%) 50% 50%/60% 60% no-repeat;
+  animation:rwcdrift 16s ease-in-out infinite alternate}
+@keyframes rwcdrift{from{transform:translate3d(0,0,0) scale(1);opacity:.7}to{transform:translate3d(6px,-8px,0) scale(1.06);opacity:1}}
+
+/* central earth globe (绕球词云 · 核心) */
+.rwc-core{position:absolute;left:50%;top:50%;width:184px;height:184px;margin:-92px 0 0 -92px;border-radius:50%;pointer-events:none;z-index:2;overflow:hidden;
+  /* ocean base + spherical shading (bright lit edge on upper-left, dark terminator on lower-right) */
+  background:
+    radial-gradient(circle at 32% 28%,rgba(255,255,255,.42) 0%,rgba(255,255,255,0) 40%),
+    radial-gradient(circle at 68% 74%,rgba(4,12,28,.85) 0%,rgba(4,12,28,0) 62%),
+    radial-gradient(circle at 50% 50%,#2a7fb8 0%,#1c5d8a 55%,#103249 100%);
+  box-shadow:0 0 0 1px rgba(120,200,235,.18) inset,0 0 56px rgba(55,220,242,.32),0 14px 44px rgba(0,0,0,.55)}
+/* continents: scrolling strip of green landmasses. background-position animates
+   left→right to read as the globe rotating on its vertical axis. The clip on
+   .rwc-core (border-radius + overflow:hidden) keeps it circular. */
+.rwc-core::before{content:"";position:absolute;inset:0;border-radius:50%;
+  background:
+    radial-gradient(ellipse 16% 12% at 22% 38%,#2f8a5e 0%,rgba(47,138,94,0) 100%),
+    radial-gradient(ellipse 11% 16% at 30% 64%,#357f56 0%,rgba(53,127,86,0) 100%),
+    radial-gradient(ellipse 14% 9%  at 44% 30%,#2f8a5e 0%,rgba(47,138,94,0) 100%),
+    radial-gradient(ellipse 18% 14% at 58% 52%,#357f56 0%,rgba(53,127,86,0) 100%),
+    radial-gradient(ellipse 9%  13% at 70% 40%,#2f8a5e 0%,rgba(47,138,94,0) 100%),
+    radial-gradient(ellipse 13% 10% at 84% 60%,#357f56 0%,rgba(53,127,86,0) 100%),
+    radial-gradient(ellipse 15% 11% at 108% 42%,#2f8a5e 0%,rgba(47,138,94,0) 100%);
+  background-repeat:repeat-x;background-size:200% 100%;
+  animation:earthSpin 26s linear infinite;mix-blend-mode:screen;opacity:.92}
+@keyframes earthSpin{from{background-position:0% 0}to{background-position:-200% 0}}
+/* longitude/latitude grid wireframe over the globe for a "tech map" feel */
+.rwc-core::after{content:"";position:absolute;inset:0;border-radius:50%;
+  background:
+    repeating-linear-gradient(90deg,transparent 0,transparent calc(16.66% - 1px),rgba(120,210,240,.14) calc(16.66% - 1px),rgba(120,210,240,.14) 16.66%),
+    repeating-linear-gradient(0deg,transparent 0,transparent calc(20% - 1px),rgba(120,210,240,.12) calc(20% - 1px),rgba(120,210,240,.12) 20%);
+  mix-blend-mode:screen;opacity:.6}
+/* atmospheric halo hugging the globe edge */
+.rwc-atmo{position:absolute;left:50%;top:50%;width:210px;height:210px;margin:-105px 0 0 -105px;border-radius:50%;pointer-events:none;z-index:1;
+  background:radial-gradient(circle,transparent 0%,transparent 64%,rgba(91,180,235,.28) 73%,rgba(91,180,235,0) 86%);
+  animation:atmoPulse 5s ease-in-out infinite}
+@keyframes atmoPulse{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.04);opacity:1}}
+
+/* each risk word orbits the core. JS sets per-frame left/top/scale/opacity/zIndex */
+.rwc-tag{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);transform-origin:center center;
+  cursor:pointer;white-space:nowrap;padding:5px 12px;border-radius:14px;
+  color:var(--c);font-weight:800;letter-spacing:-.5px;line-height:1.1;text-align:center;
+  background:color-mix(in srgb,var(--c) 14%,rgba(16,25,36,.5));
+  border:1px solid color-mix(in srgb,var(--c) 45%,transparent);
+  box-shadow:0 0 16px color-mix(in srgb,var(--c) 30%,transparent);
+  text-shadow:0 0 12px color-mix(in srgb,var(--c) 55%,transparent);
+  backdrop-filter:blur(3px);
+  transition:filter .3s,box-shadow .3s,opacity .3s;
+  will-change:transform,opacity;
+}
+.rwc-tag .rwc-sub{display:block;font-size:10px;font-weight:600;color:var(--text-3);margin-top:3px;letter-spacing:0;text-shadow:none}
+/* hover/focus: brighten + enlarge; dim the rest when the cloud is hovered */
+.rwc:hover .rwc-tag{filter:brightness(.5) saturate(.6)}
+.rwc-tag:hover,.rwc-tag.focus{
+  filter:none!important;background:color-mix(in srgb,var(--c) 22%,rgba(16,25,36,.7))!important;
+  box-shadow:0 0 30px color-mix(in srgb,var(--c) 70%,transparent)!important;
+}
+.rwc-tag:hover .rwc-sub,.rwc-tag.focus .rwc-sub{color:var(--text-2)}
+.rwc-hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font-size:11px;color:var(--text-3);display:flex;gap:14px;pointer-events:none;z-index:6}
+.rwc-hint .kbd{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text-2);font-size:10px}
+
+/* ===== Grouped risk list (风险清单 · 分类) ===== */
+.rgrp{margin-bottom:18px}
+.rgrp-head{display:flex;align-items:center;gap:9px;margin-bottom:10px;padding:0 2px}
+.rgrp-ico{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--accent-soft);color:var(--accent)}
+.rgrp-ico svg{width:15px;height:15px}
+.rgrp-name{font-size:14px;font-weight:700;color:var(--text)}
+.rgrp-count{font-size:11px;font-weight:600;color:var(--text-3);background:var(--surface-2);border:1px solid var(--border);padding:2px 8px;border-radius:10px}
+.rgrp-head .rgrp-bar{flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent)}
+
+/* risk detail modal (rich) */
+.rdlg{background:var(--surface);border:1px solid var(--border-light);border-radius:14px;width:min(560px,94vw);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:hidden;animation:rdlgIn .3s cubic-bezier(.2,.9,.3,1)}
+@keyframes rdlgIn{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}
+.rdlg-banner{position:relative;padding:22px 24px 20px;border-bottom:1px solid var(--border);overflow:hidden}
+.rdlg-banner::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,var(--bc,rgba(255,107,107,.18)),transparent 70%);opacity:.9}
+.rdlg-banner>*{position:relative}
+.rdlg-row1{display:flex;align-items:flex-start;gap:12px}
+.rdlg-ico{width:42px;height:42px;border-radius:11px;background:color-mix(in srgb,var(--bc-color,var(--red)) 18%,transparent);color:var(--bc-color,var(--red));display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.rdlg-ico svg{width:22px;height:22px}
+.rdlg-t{font-size:17px;font-weight:700;color:var(--text);line-height:1.35}
+.rdlg-m{font-size:12.5px;color:var(--text-2);margin-top:5px;line-height:1.6}
+.rdlg-level{position:absolute;top:18px;right:22px}
+.rdlg-body{padding:20px 24px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.rdlg-sec{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:14px}
+.rdlg-sec .lab{font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.rdlg-sec .lab .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.rdlg-sec p{font-size:13px;line-height:1.75;color:var(--text)}
+.rdlg-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rdlg-kpi{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:11px 12px;text-align:center}
+.rdlg-kpi .v{font-size:18px;font-weight:700;color:var(--text)}
+.rdlg-kpi .v.hi{color:var(--red)}.rdlg-kpi .v.warn{color:var(--amber)}.rdlg-kpi .v.ok{color:var(--green)}
+.rdlg-kpi .k{font-size:11px;color:var(--text-3);margin-top:3px}
+.rdlg-tl{display:flex;gap:8px;flex-wrap:wrap}
+.rdlg-foot{display:flex;gap:10px;padding:16px 24px;border-top:1px solid var(--border);background:var(--bg-elev)}
+.rdlg-foot .btn{flex:1}
+
+/* Stat strip */
+.strip{display:flex;gap:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.strip-item{flex:1;padding:16px;border-right:1px solid var(--border);text-align:center}
+.strip-item:last-child{border-right:none}
+.strip-label{font-size:11px;color:var(--text-3);margin-bottom:6px}
+.strip-val{font-size:20px;font-weight:700;color:var(--text)}
+.strip-val.accent{color:var(--accent)}
+
+/* Patient avatar list */
+.patient{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.patient:last-child{border-bottom:none}
+.p-avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0}
+.p-name{font-size:13px;font-weight:500;color:var(--text)}
+.p-meta{font-size:11px;color:var(--text-3);margin-top:2px}
+
+/* Empty / misc */
+.section-title{font-size:15px;font-weight:700;color:var(--text);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.muted{color:var(--text-3)}
+.flex{display:flex}.between{justify-content:space-between;align-items:center}
+.mt-0{margin-top:0}.mt-8{margin-top:8px}.mt-16{margin-top:16px}.mb-0{margin-bottom:0}
+.chart-grid{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+.three-col{grid-template-columns:repeat(3,1fr)}
+.two-col{grid-template-columns:1fr 1fr}
+
+/* ===== Component Builder (组件化报表) ===== */
+.builder{display:grid;grid-template-columns:240px 1fr;gap:16px;height:calc(100vh - var(--topbar-h) - 48px)}
+.builder.paused{pointer-events:none;opacity:.6}
+.comp-lib{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden}
+.comp-lib-head{padding:14px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;color:var(--text)}
+.comp-lib-sub{font-size:11px;color:var(--text-3);font-weight:400;margin-top:2px}
+.comp-lib-body{flex:1;overflow-y:auto;padding:10px}
+.comp-lib-body .lib-group{font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;padding:8px 6px 4px}
+.lib-item{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px dashed var(--border-light);border-radius:var(--radius-sm);margin-bottom:6px;cursor:grab;color:var(--text-2);font-size:12.5px;transition:.15s;background:var(--surface-2)}
+.lib-item:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.lib-item:active{cursor:grabbing}
+.lib-item svg{width:16px;height:16px;flex-shrink:0}
+.lib-item .add-plus{margin-left:auto;color:var(--text-3);font-size:16px;line-height:1}
+.lib-item:hover .add-plus{color:var(--accent)}
+
+.canvas-area{background:var(--bg);border:1px dashed var(--border);border-radius:var(--radius);overflow-y:auto;padding:16px;position:relative}
+.canvas-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.canvas-toolbar .ct-title{font-size:15px;font-weight:700;color:var(--text);margin-right:auto}
+.canvas-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:60%;color:var(--text-3);text-align:center;border:2px dashed var(--border);border-radius:var(--radius);padding:40px}
+.canvas-empty .big{font-size:42px;margin-bottom:12px;opacity:.4}
+
+.canvas-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.cw-3{grid-column:span 3}.cw-4{grid-column:span 4}.cw-6{grid-column:span 6}.cw-8{grid-column:span 8}.cw-12{grid-column:span 12}
+@media(max-width:1100px){.cw-3,.cw-4{grid-column:span 6}.cw-6,.cw-8{grid-column:span 12}}
+
+.canvas-widget{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;position:relative;transition:.15s}
+.canvas-widget.drag-over{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.canvas-widget.dragging{opacity:.4}
+.widget-bar{display:flex;align-items:center;gap:8px;margin-bottom:12px;cursor:move}
+.widget-bar .w-title{font-size:13px;font-weight:600;color:var(--text)}
+.widget-bar .w-tag{font-size:10px;padding:1px 6px;border-radius:8px;background:var(--accent-soft);color:var(--accent)}
+.widget-bar .w-tools{margin-left:auto;display:flex;gap:2px;opacity:0;transition:.15s}
+.canvas-widget:hover .widget-bar .w-tools{opacity:1}
+.w-tool{width:24px;height:24px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:13px}
+.w-tool:hover{background:var(--surface-2);color:var(--text)}
+.w-tool.danger:hover{color:var(--red)}
+.w-tool svg{width:14px;height:14px}
+.widget-body{min-height:120px}
+.widget-body .chart{height:200px}
+.widget-body.kpi-mini{display:flex;align-items:center;gap:14px}
+.kpi-mini .km-val{font-size:24px;font-weight:700;color:var(--text);line-height:1.1}
+.kpi-mini .km-label{font-size:12px;color:var(--text-2);margin-top:3px}
+.kpi-mini .km-trend{font-size:11px;margin-top:2px}
+.kpi-mini .km-icon{width:42px;height:42px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+.size-menu{position:absolute;background:var(--bg-elev);border:1px solid var(--border-light);border-radius:var(--radius-sm);padding:4px;z-index:50;display:none;box-shadow:var(--shadow);min-width:96px}
+.size-menu.show{display:block}
+.size-menu button{display:block;width:100%;text-align:left;padding:7px 12px;font-size:12px;color:var(--text-2);border-radius:4px}
+.size-menu button:hover{background:var(--surface);color:var(--accent)}
+.size-menu button.active{color:var(--accent);font-weight:600}
+
+/* ===== Library management modal ===== */
+.lib-mgr-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:9px;margin-top:8px;border:1px dashed var(--border-light);border-radius:var(--radius-sm);color:var(--text-2);font-size:12px;background:var(--surface-2)}
+.lib-mgr-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.lib-mgr-btn svg{width:14px;height:14px}
+
+.modal-mask{position:fixed;inset:0;background:rgba(5,12,20,.65);backdrop-filter:blur(2px);z-index:200;display:none;align-items:center;justify-content:center;animation:fade .2s}
+.modal-mask.show{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border-light);border-radius:12px;width:min(760px,94vw);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.modal-head{display:flex;align-items:center;gap:10px;padding:18px 22px;border-bottom:1px solid var(--border)}
+.modal-head .m-title{font-size:16px;font-weight:700;color:var(--text)}
+.modal-head .m-sub{font-size:12px;color:var(--text-3);font-weight:400;margin-top:2px}
+.modal-head .m-close{margin-left:auto;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--text-3)}
+.modal-head .m-close:hover{background:var(--surface-2);color:var(--red)}
+.modal-body{flex:1;overflow-y:auto;padding:18px 22px}
+.modal-foot{display:flex;align-items:center;gap:10px;padding:14px 22px;border-top:1px solid var(--border)}
+.modal-foot .m-count{font-size:12px;color:var(--text-3);margin-right:auto}
+
+.mgr-row{display:flex;align-items:center;gap:12px;padding:11px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;margin-bottom:8px}
+.mgr-row .mgr-icon{width:30px;height:30px;border-radius:7px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;color:var(--accent);flex-shrink:0}
+.mgr-row .mgr-icon svg{width:15px;height:15px}
+.mgr-row .mgr-name{font-size:13px;font-weight:600;color:var(--text)}
+.mgr-row .mgr-meta{font-size:11px;color:var(--text-3);margin-top:1px}
+.mgr-row .mgr-acts{margin-left:auto;display:flex;gap:4px}
+.mgr-row .mgr-acts button{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--text-2);background:var(--surface);border:1px solid var(--border)}
+.mgr-row .mgr-acts button:hover{color:var(--accent);border-color:var(--accent-2)}
+.mgr-row .mgr-acts button.del:hover{color:var(--red);border-color:var(--red)}
+.mgr-row .mgr-acts svg{width:14px;height:14px}
+.mgr-empty{text-align:center;padding:30px;color:var(--text-3);font-size:13px}
+
+/* form */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-row{margin-bottom:6px}
+.form-row.full{grid-column:1/-1}
+.form-label{display:block;font-size:12px;color:var(--text-2);margin-bottom:6px;font-weight:500}
+.form-label .req{color:var(--accent)}
+.input,.select{width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;padding:9px 11px;color:var(--text);font-size:13px;font-family:inherit;outline:none}
+.input:focus,.select:focus{border-color:var(--accent)}
+.input::placeholder{color:var(--text-3)}
+.seg{display:flex;gap:0;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;padding:3px}
+.seg button{flex:1;padding:8px;border-radius:5px;font-size:12px;color:var(--text-2);font-weight:500}
+.seg button.active{background:var(--accent);color:#0a1628}
+.icon-pick{display:flex;flex-wrap:wrap;gap:8px}
+.icon-pick label{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border:1px solid var(--border);border-radius:7px;cursor:pointer;font-size:10px;color:var(--text-3);width:54px}
+.icon-pick label:hover{border-color:var(--accent-2)}
+.icon-pick input{display:none}
+.icon-pick input:checked+span{color:var(--accent)}
+.icon-pick label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.icon-pick svg{width:20px;height:20px}
+
+/* ===== Data Model manager (数据模型 — 2.2) ===== */
+.dm-layout{display:grid;grid-template-columns:220px 1fr;gap:16px;min-height:calc(100vh - var(--topbar-h) - 90px)}
+.dm-themes{display:flex;flex-direction:column;gap:8px}
+.dm-theme{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;cursor:pointer;transition:.15s;position:relative}
+.dm-theme:hover{border-color:var(--accent-2)}
+.dm-theme.active{border-color:var(--accent);background:var(--accent-soft)}
+.dm-theme .dt-name{font-size:14px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px}
+.dm-theme .dt-name .dt-emoji{font-size:16px}
+.dm-theme .dt-desc{font-size:11px;color:var(--text-3);margin-top:4px;line-height:1.4}
+.dm-theme .dt-count{position:absolute;top:10px;right:12px;font-size:10px;color:var(--text-3)}
+.dm-theme .dt-count b{color:var(--accent);font-weight:700}
+.dm-theme-add{border:1px dashed var(--border-light);background:transparent;color:var(--text-2);text-align:center;padding:14px;border-radius:var(--radius);font-size:13px;cursor:pointer}
+.dm-theme-add:hover{border-color:var(--accent);color:var(--accent)}
+
+.dm-main{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;min-height:300px}
+.dm-main-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.dm-main-head .dmh-title{font-size:17px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px}
+.dm-main-head .dmh-spacer{margin-left:auto}
+.dm-subtabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px}
+.dm-subtabs .tab{padding:8px 14px;margin-bottom:-1px}
+.dm-panel{display:none}.dm-panel.active{display:block;animation:fade .2s}
+
+.dm-entities{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.dm-entity{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:12px;position:relative;transition:.15s}
+.dm-entity:hover{border-color:var(--accent-2)}
+.dm-entity .de-name{font-weight:600;font-size:13px;color:var(--text);display:flex;align-items:center;gap:6px}
+.dm-entity .de-name .de-icon{color:var(--accent)}
+.dm-entity .de-fields{font-size:11px;color:var(--text-3);margin-top:6px;line-height:1.6}
+.dm-entity .de-acts{position:absolute;top:8px;right:8px;display:flex;gap:2px;opacity:0;transition:.15s}
+.dm-entity:hover .de-acts{opacity:1}
+.dm-entity .de-acts button{width:24px;height:24px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--text-3);background:var(--surface);border:1px solid var(--border)}
+.dm-entity .de-acts button:hover{color:var(--accent);border-color:var(--accent-2)}
+.dm-entity .de-acts button.del:hover{color:var(--red);border-color:var(--red)}
+.dm-entity .de-acts svg{width:13px;height:13px}
+.dm-entity-add{border:1px dashed var(--border-light);background:transparent;color:var(--text-2);display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;cursor:pointer;border-radius:8px;min-height:60px}
+.dm-entity-add:hover{border-color:var(--accent);color:var(--accent)}
+
+.field-chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--surface);border:1px solid var(--border);color:var(--text-2);margin:2px 3px 2px 0}
+.field-chip.pk{background:rgba(255,183,77,.15);color:var(--amber);border-color:transparent}
+.field-chip.fk{background:rgba(91,157,255,.15);color:var(--blue);border-color:transparent}
+
+/* ★ ML-mined theme highlight */
+.dm-theme.ml{border:1px solid var(--purple);background:linear-gradient(135deg,rgba(179,136,255,.10),var(--surface));position:relative;overflow:hidden}
+.dm-theme.ml::before{content:"AI";position:absolute;top:-1px;right:-1px;background:linear-gradient(135deg,var(--purple),var(--accent));color:#0a1628;font-size:9px;font-weight:800;padding:2px 7px;border-radius:0 0 0 8px;letter-spacing:.05em}
+.dm-theme.ml.active{border-color:var(--purple);background:linear-gradient(135deg,rgba(179,136,255,.18),var(--accent-soft))}
+.dm-theme.ml .dt-name{color:var(--purple)}
+.ml-banner{background:linear-gradient(135deg,rgba(179,136,255,.12),rgba(55,220,242,.06));border:1px solid var(--purple);border-radius:10px;padding:13px 16px;margin-bottom:16px;display:flex;gap:12px;align-items:flex-start}
+.ml-banner .mlb-icon{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--purple),var(--accent));display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ml-banner .mlb-icon svg{width:18px;height:18px}
+.ml-banner .mlb-title{font-weight:700;color:var(--purple);font-size:13.5px;display:flex;align-items:center;gap:7px}
+.ml-banner .mlb-title .ml-tag{font-size:9px;font-weight:800;padding:1px 6px;border-radius:8px;background:var(--purple);color:#0a1628;letter-spacing:.05em}
+.ml-banner .mlb-text{font-size:12px;color:var(--text-2);margin-top:4px;line-height:1.6}
+.ml-rule{display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center;padding:11px 13px;background:var(--surface-2);border:1px solid var(--border);border-left:3px solid var(--purple);border-radius:8px;margin-bottom:8px}
+.ml-rule .mlr-rule{font-size:13px;font-weight:600;color:var(--text)}
+.ml-rule .mlr-rule .arr{color:var(--accent);margin:0 4px}
+.ml-rule .mlr-note{font-size:11px;color:var(--text-3);margin-top:3px;font-weight:400}
+.ml-rule .mlr-stat{text-align:center;min-width:54px}
+.ml-rule .mlr-stat .v{font-size:14px;font-weight:700;color:var(--purple)}
+.ml-rule .mlr-stat .l{font-size:9px;color:var(--text-3);margin-top:1px}
+.ml-rule .mlr-stat.lift .v{color:var(--green)}
+@media(max-width:900px){.ml-rule{grid-template-columns:1fr}}
+
+/* ===== AI generator dialog ===== */
+.ai-btn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:10px;margin-bottom:8px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;color:#0a1628;background:linear-gradient(135deg,var(--accent),#7ae8f5);border:none;box-shadow:0 2px 10px rgba(55,220,242,.25)}
+.ai-btn:hover{opacity:.93}
+.ai-btn svg{width:15px;height:15px}
+.ai-mask{position:fixed;inset:0;background:rgba(5,12,20,.7);backdrop-filter:blur(3px);z-index:210;display:none;align-items:center;justify-content:center;animation:fade .2s}
+.ai-mask.show{display:flex}
+.ai-dlg{background:var(--surface);border:1px solid var(--accent-2);border-radius:14px;width:min(680px,94vw);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:hidden}
+.ai-dlg-head{display:flex;align-items:center;gap:11px;padding:18px 20px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,rgba(55,220,242,.10),transparent)}
+.ai-orb{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ai-dlg-head .ai-t{font-size:16px;font-weight:700;color:var(--text)}
+.ai-dlg-head .ai-s{font-size:11px;color:var(--text-3);margin-top:1px}
+.ai-dlg-head .m-close{margin-left:auto;width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--text-3)}
+.ai-dlg-head .m-close:hover{background:var(--surface-2);color:var(--red)}
+.ai-dlg-body{flex:1;overflow-y:auto;padding:18px 20px}
+.ai-input-wrap{position:relative}
+.ai-input{width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-size:14px;font-family:inherit;outline:none;resize:none;min-height:80px;line-height:1.6}
+.ai-input:focus{border-color:var(--accent)}
+.ai-input::placeholder{color:var(--text-3)}
+.ai-send{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:7px;font-size:13px;font-weight:600;color:#0a1628;background:var(--accent);border:none}
+.ai-send:hover{opacity:.92}
+.ai-send:disabled{opacity:.4;cursor:not-allowed}
+.ai-suggest{font-size:11px;color:var(--text-3);margin:10px 0 6px}
+.ai-chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:6px}
+.ai-chip{font-size:12px;padding:6px 11px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border);color:var(--text-2);cursor:pointer;transition:.15s}
+.ai-chip:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+
+/* thinking */
+.ai-thinking{display:none;flex-direction:column;gap:8px;padding:16px;background:var(--surface-2);border-radius:10px;margin-top:14px}
+.ai-thinking.show{display:flex}
+.ai-think-line{font-size:13px;color:var(--text-2);display:flex;align-items:center;gap:9px;opacity:0;transform:translateX(-6px);animation:aiLineIn .4s forwards}
+.ai-think-line .ck{width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--green)}
+.ai-think-line.spin .ck{color:var(--accent);animation:spin .8s linear infinite}
+@keyframes aiLineIn{to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* result */
+.ai-result{display:none;margin-top:16px;animation:fade .3s}
+.ai-result.show{display:block}
+.ai-section-label{font-size:12px;color:var(--text-3);margin:14px 0 8px;display:flex;align-items:center;gap:6px}
+.ai-section-label b{color:var(--accent);font-weight:700}
+.ai-gen-item{display:flex;align-items:center;gap:11px;padding:11px 13px;background:var(--surface-2);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;margin-bottom:8px}
+.ai-gen-item .ag-icon{width:30px;height:30px;border-radius:7px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;color:var(--accent);flex-shrink:0}
+.ai-gen-item .ag-icon svg{width:15px;height:15px}
+.ai-gen-item .ag-name{font-size:13px;font-weight:600;color:var(--text)}
+.ai-gen-item .ag-meta{font-size:11px;color:var(--text-3);margin-top:2px}
+.ai-gen-item .ag-tag{margin-left:auto;font-size:10px;padding:2px 8px;border-radius:9px;background:var(--accent-soft);color:var(--accent);font-weight:600;flex-shrink:0}
+.ai-guide{background:linear-gradient(135deg,rgba(55,220,242,.07),rgba(179,136,255,.04));border:1px solid var(--accent-2);border-radius:10px;padding:14px 16px;margin-top:12px}
+.ai-guide .ag-step{display:flex;gap:10px;padding:7px 0;font-size:13px;color:var(--text-2);line-height:1.55}
+.ai-guide .ag-step .num{color:var(--accent);font-weight:700;flex-shrink:0}
+.ai-guide .ag-step b{color:var(--text);font-weight:600}
+.ai-dlg-foot{display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--border)}
+.ai-dlg-foot .btn{flex:1}
+@media(max-width:1200px){.kpi-row{grid-template-columns:repeat(2,1fr)}.chart-grid,.two-col{grid-template-columns:1fr}.builder{grid-template-columns:200px 1fr}.dm-layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ===== Sidebar ===== -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-mark">药</div>
+      <div>
+        <div class="logo-title">数智决策平台</div>
+        <div class="logo-sub">Pharmacy Intelligence</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="nav-group-label">经营分析</div>
+      <button class="nav-item active" data-view="overview"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>经营总览</button>
+      <button class="nav-item" data-view="sales"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>销售分析</button>
+      <button class="nav-item" data-view="inventory"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>库存管理</button>
+
+      <div class="nav-group-label">患者与随访</div>
+      <button class="nav-item" data-view="patients"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>患者管理</button>
+      <button class="nav-item" data-view="followup"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.81.36 1.6.7 2.34a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.74-1.27a2 2 0 0 1 2.11-.45c.74.34 1.53.57 2.34.7A2 2 0 0 1 22 16.92z"/></svg>随访管理</button>
+
+      <div class="nav-group-label">智能决策</div>
+      <button class="nav-item" data-view="ai"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v1H7a3 3 0 0 0-3 3v1a3 3 0 0 0 0 6v1a3 3 0 0 0 3 3h2v1a3 3 0 0 0 6 0v-1h2a3 3 0 0 0 3-3v-1a3 3 0 0 0 0-6V9a3 3 0 0 0-3-3h-2V5a3 3 0 0 0-3-3z"/></svg>AI 智能洞察</button>
+      <button class="nav-item" data-view="risk"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>风险预警<span class="nav-badge" id="riskBadge">5</span></button>
+
+      <div class="nav-group-label">平台能力</div>
+      <button class="nav-item" data-view="datamodel"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>数据模型</button>
+      <button class="nav-item" data-view="builder"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>组件化报表</button>
+    </nav>
+    <div class="sidebar-foot"><span class="dot-live"></span> 数据实时同步 · Mock v1.0</div>
+  </aside>
+
+  <!-- ===== Main ===== -->
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">药房数智化运营决策平台 / <b id="crumbTitle">经营总览</b></div>
+      <div class="topbar-spacer"></div>
+      <div class="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input placeholder="搜索药品 / 患者 / 门店…">
+      </div>
+      <button class="icon-btn" title="通知"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span class="dot"></span></button>
+      <div class="avatar">ZX</div>
+    </header>
+    <main class="content" id="content">
+      <!-- Views injected here -->
+    </main>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   MOCK DATA
+   ============================================================ */
+const MOCK = {
+  kpi: {
+    sales:{val:1286.5,unit:'万元',trend:12.4,dir:'up'},
+    avgOrder:{val:186,unit:'元',trend:5.2,dir:'up'},
+    repurchase:{val:38.6,unit:'%',trend:2.1,dir:'up'},
+    compliance:{val:72.4,unit:'%',trend:-1.8,dir:'down'},
+  },
+  salesTrend:{ // 近12周
+    weeks:['W1','W2','W3','W4','W5','W6','W7','W8','W9','W10','W11','W12'],
+    sales:[78,82,91,86,95,102,98,108,115,109,121,128],
+    target:[90,90,95,95,100,100,105,110,110,115,120,125],
+  },
+  category:[
+    {name:'心脑血管',sales:312,pct:24.3},{name:'糖尿病',sales:268,pct:20.8},
+    {name:'呼吸系统',sales:198,pct:15.4},{name:'消化系统',sales:156,pct:12.1},
+    {name:'维生素/营养',sales:142,pct:11.0},{name:'外用/器械',sales:128,pct:9.9},
+    {name:'其他',sales:82,pct:6.4},
+  ],
+  stores:[
+    {name:'朝阳旗舰店',sales:286,rate:'A',target:300},
+    {name:'海淀中关村店',sales:241,rate:'A',target:250},
+    {name:'西城西单店',sales:198,rate:'B',target:220},
+    {name:'东城王府井店',sales:176,rate:'B',target:200},
+    {name:'丰台方庄店',sales:142,rate:'B',target:180},
+    {name:'通州梨园店',sales:108,rate:'C',target:160},
+    {name:'昌平回龙观店',sales:135,rate:'C',target:170},
+  ],
+  hotProducts:[
+    {name:'阿托伐他汀钙片',cat:'心脑血管',sales:42.8,growth:18.2},
+    {name:'二甲双胍缓释片',cat:'糖尿病',sales:38.6,growth:12.1},
+    {name:'氨氯地平片',cat:'心脑血管',sales:35.2,growth:9.4},
+    {name:'奥美拉唑肠溶胶囊',cat:'消化系统',sales:28.9,growth:6.8},
+    {name:'缬沙坦胶囊',cat:'心脑血管',sales:26.4,growth:-3.2},
+  ],
+  slowProducts:[
+    {name:'某品牌维生素E软胶囊',stock:1280,days:96},
+    {name:'某冷门止咳糖浆',stock:860,days:102},
+    {name:'某进口保健品礼盒',stock:420,days:128},
+    {name:'某季节性感冒冲剂',stock:1540,days:88},
+  ],
+  inventory:[
+    {sku:'阿托伐他汀钙片 20mg',cat:'心脑血管',stock:2840,turnover:18,safety:'充足',status:'ok'},
+    {sku:'二甲双胍缓释片 0.5g',cat:'糖尿病',stock:186,turnover:42,safety:'偏低',status:'warn'},
+    {sku:'氨氯地平片 5mg',cat:'心脑血管',stock:920,turnover:25,safety:'充足',status:'ok'},
+    {sku:'某品牌维生素E软胶囊',cat:'营养',stock:1280,turnover:96,safety:'呆滞',status:'dead'},
+    {sku:'胰岛素笔芯 3ml',cat:'糖尿病',stock:48,turnover:8,safety:'告急',status:'danger'},
+    {sku:'奥美拉唑肠溶胶囊',cat:'消化',stock:640,turnover:30,safety:'充足',status:'ok'},
+    {sku:'某进口保健品礼盒',cat:'营养',stock:420,turnover:128,safety:'临期',status:'expiring'},
+  ],
+  invStats:{turnoverDays:28,expiringRate:6.2,deadRate:8.5,shortRate:4.1},
+  invTrend:{months:['1月','2月','3月','4月','5月','6月'],turnover:[32,30,29,28,27,28],expiring:[8.1,7.4,7.0,6.6,6.4,6.2]},
+  patients:{
+    layers:[{name:'高价值',val:1248,color:'#B388FF'},{name:'活跃',val:5862,color:'#37DCF2'},
+            {name:'一般',val:4120,color:'#5B9DFF'},{name:'流失风险',val:892,color:'#FF6B6B'}],
+    total:12122,new:342,lost:128,compliance:72.4,
+    list:[
+      {name:'王建国',age:62,disease:'高血压·糖尿病',value:'高价值',last:'3天前',compliance:91,color:'#B388FF'},
+      {name:'李淑芬',age:58,disease:'冠心病',value:'高价值',last:'5天前',compliance:85,color:'#B388FF'},
+      {name:'张伟',age:45,disease:'2型糖尿病',value:'活跃',last:'2天前',compliance:78,color:'#37DCF2'},
+      {name:'刘芳',age:67,disease:'慢性肾炎',value:'流失风险',last:'62天前',compliance:34,color:'#FF6B6B'},
+      {name:'陈志强',age:71,disease:'脑梗后遗症',value:'高价值',last:'4天前',compliance:88,color:'#B388FF'},
+      {name:'赵丽华',age:55,disease:'甲状腺功能减退',value:'活跃',last:'1天前',compliance:82,color:'#37DCF2'},
+    ],
+    ageDist:[
+      {range:'<35',val:412},{range:'35-45',val:1486},{range:'45-55',val:3248},
+      {range:'55-65',val:4126},{range:'65-75',val:2284},{range:'>75',val:566},
+    ],
+  },
+  followup:{
+    done:2864,total:3680,refuse:462,lost:218,drugChange:342,
+    tasks:[
+      {patient:'王建国',type:'用药提醒',time:'今天 09:30',status:'待执行',priority:'high'},
+      {patient:'刘芳',type:'流失召回',time:'今天 10:00',status:'待执行',priority:'high'},
+      {patient:'李淑芬',type:'复诊提醒',time:'今天 11:00',status:'待执行',priority:'mid'},
+      {patient:'张伟',type:'依从性回访',time:'今天 14:00',status:'待执行',priority:'mid'},
+      {patient:'陈志强',type:'用药方案确认',time:'今天 15:30',status:'待执行',priority:'low'},
+      {patient:'赵丽华',type:'指标复查',time:'明天 09:00',status:'待执行',priority:'low'},
+    ],
+    weekly:{days:['周一','周二','周三','周四','周五','周六','周日'],done:[58,62,55,48,72,41,30],plan:[60,65,60,55,75,50,35]},
+  },
+  aiPredict:{
+    salesForecast:{ // 未来6周
+      weeks:['W13','W14','W15','W16','W17','W18'],
+      actual:[128],forecast:[132,138,141,145,150,156],lower:[122,124,126,128,131,135],upper:[142,152,156,162,169,177],
+    },
+    churnPredict:[
+      {name:'刘芳',risk:0.86,reason:'62天未购药·拒访'},
+      {name:'孙建军',risk:0.74,reason:'复购间隔拉长·减量趋势'},
+      {name:'周敏',risk:0.68,reason:'随访拒访·断药'},
+      {name:'吴秀英',risk:0.55,reason:'购买频率下降'},
+    ],
+    reorder:[
+      {sku:'二甲双胍缓释片 0.5g',suggest:'补货 480 盒',reason:'当前库存仅够 4 天，预计下周需求激增',confidence:0.92},
+      {sku:'胰岛素笔芯 3ml',suggest:'补货 120 支',reason:'库存告急，慢病患者刚需',confidence:0.95},
+      {sku:'氨氯地平片 5mg',suggest:'补货 240 盒',reason:'周转健康，常规补货',confidence:0.78},
+    ],
+    categoryTrend:[
+      {cat:'糖尿病用药',trend:'上升',val:'+15.2%',note:'建议增加相关 SKU'},
+      {cat:'心脑血管用药',trend:'上升',val:'+8.6%',note:'稳定增长'},
+      {cat:'呼吸系统用药',trend:'下降',val:'-4.1%',note:'季节性回落'},
+      {cat:'营养保健品',trend:'上升',val:'+22.4%',note:'健康消费增长，建议扩充品类'},
+    ],
+  },
+  risks:[
+    {level:'high',type:'库存告急',title:'胰岛素笔芯 3ml 仅剩 48 支',meta:'朝阳旗舰店 · 糖尿病慢病刚需 · 预计 3 天断货',ai:'建议立即从区域仓调拨 120 支，并通知相关慢病患者分时段取药，避免集中缺货。'},
+    {level:'high',type:'患者流失',title:'刘芳 等 12 位患者高流失风险',meta:'超 60 天未购药 · 拒访 · 依从性 34%',ai:'AI 建议优先电话回访，提供免费用药咨询 + 慢病管理礼包，预计可挽回 6-8 位患者。'},
+    {level:'mid',type:'库存呆滞',title:'维生素E软胶囊等 4 款呆滞',meta:'呆滞库存率 8.5% · 占用资金约 12.6 万元',ai:'建议启动买赠清仓 + 联合营养咨询推广，目标 30 天内消化 60% 库存。'},
+    {level:'mid',type:'经营异常',title:'通州梨园店连续 2 周未达标',meta:'本周销售 108 万 · 目标 160 万 · 达成率 67.5%',ai:'门店连带率(1.8)显著低于均值(2.6)，建议排查导购排班与品类陈列，开展联合销售培训。'},
+    {level:'low',type:'随访完成',title:'本周随访完成率回落至 77.8%',meta:'拒访率 12.6% · 较上周 +2.1%',ai:'建议优化随访话术，错峰晚间致电，并对高拒访患者改用企业微信图文提醒。'},
+  ],
+};
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+// Dual-purpose $: if `s` looks like HTML (starts with '<'), create an element
+// from it; otherwise run querySelector. Lets code do both $(#sel) and $(<div>).
+const $ = (s,el=document)=>{
+  if(typeof s==='string' && s.trimStart()[0]==='<'){
+    const tpl=document.createElement('template');
+    tpl.innerHTML=s.trim();
+    return tpl.content.firstElementChild;
+  }
+  return el.querySelector(s);
+};
+const $$ = (s,el=document)=>[...el.querySelectorAll(s)];
+const money = n => n>=10000 ? (n/10000).toFixed(1)+'万' : n.toFixed(1);
+const trendHtml = (t,dir)=>`<span class="${dir}">${dir==='up'?'▲':'▼'} ${Math.abs(t)}%</span> 较上周`;
+const svg = (path,sw=2)=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}">${path}</svg>`;
+const ICON={up:'<polyline points="3 17 9 11 13 15 21 7"/>',money:'<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'};
+const charts = {}; // store echarts instances for resize
+
+function sparkline(data,color){
+  const max=Math.max(...data),min=Math.min(...data),range=max-min||1;
+  const pts=data.map((v,i)=>`${(i/(data.length-1))*60},${20-((v-min)/range)*16-2}`).join(' ');
+  return `<svg class="spark" width="60" height="20"><polyline fill="none" stroke="${color}" stroke-width="1.5" points="${pts}"/></svg>`;
+}
+
+// ---- common chart options (DM-1 palette) ----
+const AXIS = { textStyle:{color:'#9ab0c8'}, lineStyle:{color:'#2a3a4d'}, splitLine:{lineStyle:{color:'#2a3a4d'}}, axisLine:{lineStyle:{color:'#2a3a4d'}} };
+function baseGrid(){return {left:'3%',right:'4%',bottom:'3%',top:'12%',containLabel:true}}
+
+/* ============================================================
+   VIEW RENDERERS
+   ============================================================ */
+const VIEWS = {};
+
+/* ---------- 1. Overview ---------- */
+VIEWS.overview = ()=>`
+  <div class="view active" data-view="overview">
+    <div class="kpi-row">
+      ${kpiCard('销售额','sales','green','元')}
+      ${kpiCard('客单价','avgOrder','accent','元')}
+      ${kpiCard('复购率','repurchase','purple','%')}
+      ${kpiCard('用药依从性','compliance','red','%')}
+    </div>
+    <div class="chart-grid mb-0">
+      <div class="card">
+        <div class="card-head"><div class="card-title">销售趋势 <span class="tag">近12周</span></div>
+          <div class="card-sub">实际 vs 目标 (万元)</div></div>
+        <div id="c_salesTrend" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">品类销售占比</div></div>
+        <div id="c_category" class="chart"></div>
+      </div>
+    </div>
+    <div class="grid two-col mt-16">
+      <div class="card">
+        <div class="card-head"><div class="card-title">门店销售排行</div><div class="card-sub">万元 · 本周</div></div>
+        <div id="c_stores" class="chart chart-sm"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">热销商品 TOP5</div><div class="card-sub">万元 · 同比</div></div>
+        <div id="c_hot" class="chart chart-sm"></div>
+      </div>
+    </div>
+  </div>
+`;
+function kpiCard(label,key,cls,unit){
+  const k=MOCK.kpi[key];
+  return `<div class="kpi ${cls}">
+    <div class="kpi-label">${label}</div>
+    <div class="kpi-val">${k.val}<span class="unit">${k.unit}</span></div>
+    <div class="kpi-trend">${trendHtml(k.trend,k.dir)}</div>
+    ${sparkline(MOCK.salesTrend.sales,cls==='green'?'#3DDC84':cls==='red'?'#FF6B6B':'#37DCF2')}
+  </div>`;
+}
+VIEWS.overview.charts=()=>{
+  charts.salesTrend=echarts.init($('#c_salesTrend'));
+  charts.salesTrend.setOption({
+    tooltip:{trigger:'axis'}, legend:{data:['实际销售','目标'],textStyle:{color:'#9ab0c8'},top:0},
+    grid:baseGrid(),
+    xAxis:{type:'category',data:MOCK.salesTrend.weeks,...AXIS},
+    yAxis:{type:'value',...AXIS},
+    series:[
+      {name:'实际销售',type:'line',smooth:true,data:MOCK.salesTrend.sales,
+        itemStyle:{color:'#37DCF2'},areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'rgba(55,220,242,.35)'},{offset:1,color:'rgba(55,220,242,0)'}])},lineStyle:{width:3}},
+      {name:'目标',type:'line',smooth:true,data:MOCK.salesTrend.target,itemStyle:{color:'#687890'},lineStyle:{width:2,type:'dashed'}},
+    ]
+  });
+  charts.category=echarts.init($('#c_category'));
+  charts.category.setOption({
+    tooltip:{trigger:'item'}, legend:{bottom:0,textStyle:{color:'#9ab0c8',fontSize:11}},
+    series:[{type:'pie',radius:['42%','68%'],center:['50%','45%'],
+      label:{color:'#e6edf3',fontSize:11,formatter:'{b}\n{d}%'},
+      data:MOCK.category.map(c=>({name:c.name,value:c.pct})),
+      color:['#37DCF2','#5B9DFF','#B388FF','#3DDC84','#FFB74D','#FF6B6B','#687890']}]
+  });
+  charts.stores=echarts.init($('#c_stores'));
+  const st=MOCK.stores.sort((a,b)=>b.sales-a.sales);
+  charts.stores.setOption({
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}}, grid:{left:'3%',right:'12%',bottom:'3%',top:'6%',containLabel:true},
+    xAxis:{type:'value',...AXIS}, yAxis:{type:'category',data:st.map(s=>s.name),...AXIS,axisLabel:{fontSize:11}},
+    series:[{type:'bar',data:st.map(s=>s.sales),barWidth:'55%',
+      itemStyle:{color:new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'#1B6B7A'},{offset:1,color:'#37DCF2'}]),borderRadius:[0,4,4,0]},
+      label:{show:true,position:'right',color:'#9ab0c8',formatter:'{c}万'}}]
+  });
+  charts.hot=echarts.init($('#c_hot'));
+  charts.hot.setOption({
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}}, grid:{left:'3%',right:'10%',bottom:'3%',top:'6%',containLabel:true},
+    xAxis:{type:'value',...AXIS}, yAxis:{type:'category',data:MOCK.hotProducts.map(p=>p.name).reverse(),...AXIS,axisLabel:{fontSize:11}},
+    series:[{type:'bar',data:MOCK.hotProducts.map(p=>p.sales).reverse(),barWidth:'55%',
+      itemStyle:{color:'#5B9DFF',borderRadius:[0,4,4,0]},
+      label:{show:true,position:'right',color:'#9ab0c8',formatter:'{c}万'}}]
+  });
+};
+
+/* ---------- 2. Sales Analysis ---------- */
+VIEWS.sales = ()=>`
+  <div class="view" data-view="sales">
+    <div class="strip mb-16">
+      <div class="strip-item"><div class="strip-label">本周销售额</div><div class="strip-val accent">128.6 万元</div></div>
+      <div class="strip-item"><div class="strip-label">毛利率</div><div class="strip-val">26.8%</div></div>
+      <div class="strip-item"><div class="strip-label">连带率</div><div class="strip-val">2.6</div></div>
+      <div class="strip-item"><div class="strip-label">动销率</div><div class="strip-val">68.4%</div></div>
+      <div class="strip-item"><div class="strip-label">复购率</div><div class="strip-val">38.6%</div></div>
+    </div>
+    <div class="grid two-col">
+      <div class="card">
+        <div class="card-head"><div class="card-title">收入趋势分析 <span class="tag">日/周/月</span></div></div>
+        <div id="c_revTrend" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">商品毛利结构</div></div>
+        <div id="c_profit" class="chart"></div>
+      </div>
+    </div>
+    <div class="grid two-col mt-16">
+      <div class="card">
+        <div class="card-head"><div class="card-title">门店经营评分</div></div>
+        <div class="tbl-wrap mt-8">
+          <table><thead><tr><th>门店</th><th class="th-num">销售额(万)</th><th class="th-num">达成率</th><th class="th-num">毛利率</th><th>评级</th></tr></thead>
+            <tbody>${MOCK.stores.map(s=>{const ach=(s.sales/s.target*100).toFixed(0);return `<tr><td>${s.name}</td><td class="num">${s.sales}</td><td class="num">${ach}%</td><td class="num">${(24+Math.random()*6).toFixed(1)}%</td><td><span class="badge ${s.rate==='A'?'b-green':s.rate==='B'?'b-amber':'b-red'}">${s.rate}</span></td></tr>`}).join('')}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">厂家占比 TOP</div></div>
+        <div id="c_vendor" class="chart chart-sm"></div>
+      </div>
+    </div>
+  </div>
+`;
+VIEWS.sales.charts=()=>{
+  const days=Array.from({length:30},(_,i)=>`${i+1}日`);
+  const rev=days.map((_,i)=>80+Math.sin(i/3)*20+Math.random()*15);
+  charts.revTrend=echarts.init($('#c_revTrend'));
+  charts.revTrend.setOption({
+    tooltip:{trigger:'axis'}, grid:baseGrid(),
+    xAxis:{type:'category',data:days,...AXIS,axisLabel:{fontSize:10,interval:3}},
+    yAxis:{type:'value',...AXIS},
+    series:[{type:'bar',data:rev,itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#37DCF2'},{offset:1,color:'#1B6B7A'}]),borderRadius:[3,3,0,0]}}]
+  });
+  charts.profit=echarts.init($('#c_profit'));
+  charts.profit.setOption({
+    tooltip:{trigger:'item'}, legend:{bottom:0,textStyle:{color:'#9ab0c8',fontSize:11}},
+    series:[{type:'pie',radius:'62%',center:['50%','45%'],
+      label:{color:'#e6edf3',fontSize:11},
+      data:[{name:'高毛利品类',value:42},{name:'中毛利品类',value:35},{name:'低毛利引流',value:15},{name:'器械/其他',value:8}],
+      color:['#3DDC84','#37DCF2','#FFB74D','#687890']}]
+  });
+  charts.vendor=echarts.init($('#c_vendor'));
+  charts.vendor.setOption({
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}}, grid:{left:'3%',right:'14%',bottom:'3%',top:'6%',containLabel:true},
+    xAxis:{type:'value',...AXIS}, yAxis:{type:'category',data:['辉瑞','拜耳','赛诺菲','诺华','恒瑞','扬子江'].reverse(),...AXIS,axisLabel:{fontSize:11}},
+    series:[{type:'bar',data:[18,15,13,11,9,8].reverse(),barWidth:'55%',
+      itemStyle:{color:'#B388FF',borderRadius:[0,4,4,0]},label:{show:true,position:'right',color:'#9ab0c8',formatter:'{c}%'}}]
+  });
+};
+
+/* ---------- 3. Inventory ---------- */
+VIEWS.inventory = ()=>`
+  <div class="view" data-view="inventory">
+    <div class="kpi-row">
+      <div class="kpi green"><div class="kpi-label">库存周转天数</div><div class="kpi-val">${MOCK.invStats.turnoverDays}<span class="unit">天</span></div><div class="kpi-trend"><span class="up">▼ 1 天</span> 较上月</div></div>
+      <div class="kpi amber"><div class="kpi-label">临期率</div><div class="kpi-val">${MOCK.invStats.expiringRate}<span class="unit">%</span></div><div class="kpi-trend"><span class="up">▼ 0.2%</span> 较上月</div></div>
+      <div class="kpi red"><div class="kpi-label">呆滞库存率</div><div class="kpi-val">${MOCK.invStats.deadRate}<span class="unit">%</span></div><div class="kpi-trend"><span class="down">▲ 0.8%</span> 较上月</div></div>
+      <div class="kpi purple"><div class="kpi-label">缺货率</div><div class="kpi-val">${MOCK.invStats.shortRate}<span class="unit">%</span></div><div class="kpi-trend"><span class="up">▼ 0.3%</span> 较上月</div></div>
+    </div>
+    <div class="grid two-col mb-0">
+      <div class="card">
+        <div class="card-head"><div class="card-title">周转 & 临期趋势 <span class="tag">近6月</span></div></div>
+        <div id="c_invTrend" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">AI 补货建议</div><div class="card-sub">基于销量预测 + 季节性 + 库存</div></div>
+        <div>${MOCK.aiPredict.reorder.map(r=>`
+          <div style="display:flex;gap:12px;padding:12px;background:var(--surface-2);border-radius:6px;margin-bottom:8px;border-left:3px solid var(--accent)">
+            <div style="flex:1"><div style="font-weight:600;font-size:13px">${r.sku}</div><div class="muted" style="font-size:12px;margin-top:3px">${r.reason}</div></div>
+            <div style="text-align:right"><div class="badge b-accent">${r.suggest}</div><div class="muted" style="font-size:11px;margin-top:4px">置信度 ${(r.confidence*100).toFixed(0)}%</div></div>
+          </div>`).join('')}
+          <div class="btn-row"><button class="btn primary">一键生成补货单</button><button class="btn">查看明细</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="card mt-16">
+      <div class="card-head"><div class="card-title">库存明细</div><div class="tabs" style="border:none;margin:0"><span class="tab active">全部</span><span class="tab">告急</span><span class="tab">临期</span><span class="tab">呆滞</span></div></div>
+      <div class="tbl-wrap">
+        <table><thead><tr><th>商品</th><th>品类</th><th class="th-num">库存</th><th class="th-num">周转(天)</th><th>安全库存</th><th>状态</th></tr></thead>
+          <tbody>${MOCK.inventory.map(i=>{const map={ok:['b-green','充足'],warn:['b-amber','偏低'],dead:['b-red','呆滞'],danger:['b-red','告急'],expiring:['b-amber','临期']};const[c,t]=map[i.status];return `<tr><td>${i.sku}</td><td>${i.cat}</td><td class="num">${i.stock}</td><td class="num">${i.turnover}</td><td>${i.safety}</td><td><span class="badge ${c}">${t}</span></td></tr>`}).join('')}</tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+`;
+VIEWS.inventory.charts=()=>{
+  charts.invTrend=echarts.init($('#c_invTrend'));
+  charts.invTrend.setOption({
+    tooltip:{trigger:'axis'}, legend:{data:['周转天数','临期率'],textStyle:{color:'#9ab0c8'},top:0}, grid:baseGrid(),
+    xAxis:{type:'category',data:MOCK.invTrend.months,...AXIS},
+    yAxis:[{type:'value',name:'天',...AXIS},{type:'value',name:'%',...AXIS}],
+    series:[
+      {name:'周转天数',type:'bar',data:MOCK.invTrend.turnover,itemStyle:{color:'#37DCF2',borderRadius:[3,3,0,0]},barWidth:'40%'},
+      {name:'临期率',type:'line',yAxisIndex:1,smooth:true,data:MOCK.invTrend.expiring,itemStyle:{color:'#FFB74D'},lineStyle:{width:3}},
+    ]
+  });
+};
+
+/* ---------- 4. Patients ---------- */
+VIEWS.patients = ()=>`
+  <div class="view" data-view="patients">
+    <div class="kpi-row">
+      <div class="kpi accent"><div class="kpi-label">患者总数</div><div class="kpi-val">${(MOCK.patients.total/1000).toFixed(1)}<span class="unit">千</span></div><div class="kpi-trend"><span class="up">▲ ${MOCK.patients.new}</span> 新增本周</div></div>
+      <div class="kpi purple"><div class="kpi-label">高价值患者</div><div class="kpi-val">${MOCK.patients.layers[0].val}</div><div class="kpi-trend"><span class="up">▲ 24</span> 较上周</div></div>
+      <div class="kpi red"><div class="kpi-label">流失风险</div><div class="kpi-val">${MOCK.patients.layers[3].val}</div><div class="kpi-trend"><span class="down">▲ 18</span> 较上周</div></div>
+      <div class="kpi green"><div class="kpi-label">用药依从性</div><div class="kpi-val">${MOCK.patients.compliance}<span class="unit">%</span></div><div class="kpi-trend"><span class="down">▼ 1.8%</span> 较上周</div></div>
+    </div>
+    <div class="chart-grid">
+      <div class="card">
+        <div class="card-head"><div class="card-title">患者分层 (RFM)</div></div>
+        <div id="c_layer" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">年龄分布</div></div>
+        <div id="c_age" class="chart"></div>
+      </div>
+    </div>
+    <div class="card mt-16">
+      <div class="card-head"><div class="card-title">重点关注患者</div><div class="card-sub">高价值 & 流失风险</div></div>
+      ${MOCK.patients.list.map(p=>`
+        <div class="patient">
+          <div class="p-avatar" style="background:${p.color}33;color:${p.color}">${p.name[0]}</div>
+          <div style="flex:1"><div class="p-name">${p.name} <span class="muted" style="font-size:11px">· ${p.age}岁</span></div><div class="p-meta">${p.disease} · 上次购药 ${p.last}</div></div>
+          <div style="text-align:center;min-width:70px"><div class="muted" style="font-size:11px">依从性</div><div style="font-weight:700;color:${p.compliance>=80?'var(--green)':p.compliance>=60?'var(--amber)':'var(--red)'}">${p.compliance}%</div></div>
+          <div><span class="badge ${p.value==='高价值'?'b-accent':'b-red'}">${p.value}</span></div>
+        </div>`).join('')}
+    </div>
+  </div>
+`;
+VIEWS.patients.charts=()=>{
+  charts.layer=echarts.init($('#c_layer'));
+  charts.layer.setOption({
+    tooltip:{trigger:'item'}, legend:{bottom:0,textStyle:{color:'#9ab0c8',fontSize:11}},
+    series:[{type:'pie',radius:['40%','66%'],center:['50%','45%'],
+      label:{color:'#e6edf3',fontSize:11,formatter:'{b}\n{c}'},
+      data:MOCK.patients.layers.map(l=>({name:l.name,value:l.val,itemStyle:{color:l.color}}))}]
+  });
+  charts.age=echarts.init($('#c_age'));
+  charts.age.setOption({
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}}, grid:baseGrid(),
+    xAxis:{type:'category',data:MOCK.patients.ageDist.map(a=>a.range),...AXIS},
+    yAxis:{type:'value',...AXIS},
+    series:[{type:'bar',data:MOCK.patients.ageDist.map(a=>a.val),barWidth:'55%',
+      itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#5B9DFF'},{offset:1,color:'#1B6B7A'}]),borderRadius:[3,3,0,0]}}]
+  });
+};
+
+/* ---------- 5. Follow-up ---------- */
+VIEWS.followup = ()=>`
+  <div class="view" data-view="followup">
+    <div class="kpi-row">
+      <div class="kpi green"><div class="kpi-label">随访完成率</div><div class="kpi-val">${(MOCK.followup.done/MOCK.followup.total*100).toFixed(1)}<span class="unit">%</span></div><div class="kpi-trend"><span class="muted">${MOCK.followup.done}/${MOCK.followup.total}</span></div></div>
+      <div class="kpi amber"><div class="kpi-label">拒访率</div><div class="kpi-val">${(MOCK.followup.refuse/MOCK.followup.total*100).toFixed(1)}<span class="unit">%</span></div><div class="kpi-trend"><span class="down">▲ 2.1%</span> 较上周</div></div>
+      <div class="kpi red"><div class="kpi-label">失联率</div><div class="kpi-val">${(MOCK.followup.lost/MOCK.followup.total*100).toFixed(1)}<span class="unit">%</span></div><div class="kpi-trend"><span class="up">▼ 0.4%</span> 较上周</div></div>
+      <div class="kpi purple"><div class="kpi-label">用药状态变化率</div><div class="kpi-val">${(MOCK.followup.drugChange/MOCK.followup.total*100).toFixed(1)}<span class="unit">%</span></div><div class="kpi-trend"><span class="muted">需关注</span></div></div>
+    </div>
+    <div class="grid two-col">
+      <div class="card">
+        <div class="card-head"><div class="card-title">随访执行趋势 <span class="tag">本周</span></div></div>
+        <div id="c_follow" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">患者风险等级分布</div></div>
+        <div id="c_riskLvl" class="chart"></div>
+      </div>
+    </div>
+    <div class="card mt-16">
+      <div class="card-head"><div class="card-title">今日随访任务</div><div class="btn-row" style="margin:0"><button class="btn primary">开始执行</button></div></div>
+      <div class="tbl-wrap">
+        <table><thead><tr><th>患者</th><th>类型</th><th>时间</th><th>优先级</th><th>状态</th></tr></thead>
+          <tbody>${MOCK.followup.tasks.map(t=>`<tr><td>${t.patient}</td><td>${t.type}</td><td>${t.time}</td><td><span class="badge ${t.priority==='high'?'b-red':t.priority==='mid'?'b-amber':'b-gray'}">${t.priority==='high'?'高':t.priority==='mid'?'中':'低'}</span></td><td><span class="badge b-blue">${t.status}</span></td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+`;
+VIEWS.followup.charts=()=>{
+  charts.follow=echarts.init($('#c_follow'));
+  charts.follow.setOption({
+    tooltip:{trigger:'axis'}, legend:{data:['已完成','计划'],textStyle:{color:'#9ab0c8'},top:0}, grid:baseGrid(),
+    xAxis:{type:'category',data:MOCK.followup.weekly.days,...AXIS},
+    yAxis:{type:'value',...AXIS},
+    series:[
+      {name:'已完成',type:'bar',data:MOCK.followup.weekly.done,itemStyle:{color:'#37DCF2',borderRadius:[3,3,0,0]},barWidth:'35%'},
+      {name:'计划',type:'bar',data:MOCK.followup.weekly.plan,itemStyle:{color:'#2a3a4d',borderRadius:[3,3,0,0]},barWidth:'35%'},
+    ]
+  });
+  charts.riskLvl=echarts.init($('#c_riskLvl'));
+  charts.riskLvl.setOption({
+    tooltip:{trigger:'item'}, legend:{bottom:0,textStyle:{color:'#9ab0c8',fontSize:11}},
+    series:[{type:'pie',roseType:'radius',radius:['30%','66%'],center:['50%','45%'],
+      label:{color:'#e6edf3',fontSize:11},
+      data:[{name:'低风险',value:2486,itemStyle:{color:'#3DDC84'}},{name:'中风险',value:892,itemStyle:{color:'#FFB74D'}},{name:'高风险',value:302,itemStyle:{color:'#FF6B6B'}}]}]
+  });
+};
+
+/* ---------- 6. AI Insight ---------- */
+VIEWS.ai = ()=>`
+  <div class="view" data-view="ai">
+    <div class="ai-card mb-16">
+      <div class="ai-head">
+        <div class="ai-avatar">${svg('<path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>',1.8)}</div>
+        <div><div class="ai-title">AI 经营诊断 · 本周</div><div class="card-sub">基于全量经营数据 · 机器学习 + 大语言模型综合分析</div></div>
+      </div>
+      <div class="ai-body">
+        <p>本周整体经营<span class="pos">向好</span>，销售额 <span class="hi">128.6 万元</span>，环比 <span class="pos">+12.4%</span>，超额完成目标 <span class="hi">102.9%</span>。心脑血管与糖尿病两大慢病品类贡献了 <span class="hi">45.1%</span> 的销售额，是当前的增长引擎。</p>
+        <p>需要重点关注：<span class="neg">用药依从性下降至 72.4%</span>（-1.8%），主要拖累来自糖尿病与高血压慢病群体的断药与减量趋势；<span class="neg">通州梨园店</span>连续 2 周未达标，连带率仅 1.8，远低于均值 2.6。</p>
+        <p>AI 预测未来 6 周销售额将保持 <span class="pos">稳步上升</span>（W18 预计 156 万元），糖尿病用药与营养保健品需求增长明显，建议提前备货并扩充相关品类。</p>
+      </div>
+      <div class="suggest-list">
+        <div class="suggest"><span class="num">①</span><div><b>立即补货：</b>胰岛素笔芯仅剩 48 支，预计 3 天断货，建议从区域仓调拨 120 支。</div></div>
+        <div class="suggest"><span class="num">②</span><div><b>患者召回：</b>刘芳等 12 位高流失风险患者，建议本周优先电话回访 + 慢病管理礼包。</div></div>
+        <div class="suggest"><span class="num">③</span><div><b>门店帮扶：</b>对通州梨园店开展联合销售培训，优化导购排班与品类陈列。</div></div>
+        <div class="suggest"><span class="num">④</span><div><b>品类扩充：</b>营养保健品需求 +22.4%，建议增加 3-5 个 SKU 并配套营养咨询服务。</div></div>
+      </div>
+      <div class="btn-row"><button class="btn primary">一键执行所有建议</button><button class="btn">导出诊断报告</button><button class="btn" id="btnQA">追问 AI</button></div>
+      <div class="qa-panel" id="qaPanel">
+        <div class="qa-head">
+          <div class="qa-orb"><svg viewBox="0 0 24 24" fill="none" stroke="#0a1628" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+          <div><div class="qa-title">AI 经营助手</div><div class="qa-sub">基于本周诊断数据回答你的追问</div></div>
+          <button class="qa-close" id="qaClose"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+        <div class="qa-messages" id="qaMessages"></div>
+        <div class="qa-quick" id="qaQuick"></div>
+        <div class="qa-input-row">
+          <input class="qa-input" id="qaInput" placeholder="追问任何经营问题，如：通州店怎么救？">
+          <button class="qa-send" id="qaSend"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>发送</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid two-col">
+      <div class="card">
+        <div class="card-head"><div class="card-title">销量预测 <span class="tag">ML · 未来6周</span></div></div>
+        <div id="c_forecast" class="chart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">流失风险预测</div><div class="card-sub">机器学习模型 · TOP 风险患者</div></div>
+        ${MOCK.aiPredict.churnPredict.map(c=>`
+          <div style="padding:12px 0;border-bottom:1px solid var(--border)">
+            <div class="flex between"><div style="font-weight:600;font-size:13px">${c.name}</div><span class="badge ${c.risk>0.7?'b-red':c.risk>0.5?'b-amber':'b-green'}">风险 ${(c.risk*100).toFixed(0)}%</span></div>
+            <div class="muted" style="font-size:12px;margin-top:4px">${c.reason}</div>
+            <div class="bar ${c.risk>0.7?'red':'amber'}" style="margin-top:6px"><span style="width:${c.risk*100}%"></span></div>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="card mt-16">
+      <div class="card-head"><div class="card-title">品类趋势预测</div><div class="card-sub">基于历史数据挖掘 + 预测模型</div></div>
+      <div class="grid three-col">
+        ${MOCK.aiPredict.categoryTrend.map(t=>`
+          <div style="padding:14px;background:var(--surface-2);border-radius:8px;border-left:3px solid ${t.trend==='上升'?'var(--green)':'var(--red)'}">
+            <div class="flex between"><div style="font-weight:600;font-size:13px">${t.cat}</div><span class="badge ${t.trend==='上升'?'b-green':'b-red'}">${t.trend==='上升'?'▲':'▼'} ${t.val}</span></div>
+            <div class="muted" style="font-size:12px;margin-top:8px">${t.note}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+  </div>
+`;
+VIEWS.ai.charts=()=>{
+  charts.forecast=echarts.init($('#c_forecast'));
+  const f=MOCK.aiPredict.salesForecast;
+  charts.forecast.setOption({
+    tooltip:{trigger:'axis'}, legend:{data:['实际','预测','置信区间'],textStyle:{color:'#9ab0c8'},top:0}, grid:baseGrid(),
+    xAxis:{type:'category',data:['W12',...f.weeks],...AXIS},
+    yAxis:{type:'value',...AXIS},
+    series:[
+      {name:'置信区间',type:'line',data:[null,...f.lower.map((v,i)=>[v,f.upper[i]])],lineStyle:{opacity:0},
+        areaStyle:{color:'rgba(55,220,242,.12)'},stack:'band'},
+      {name:'预测',type:'line',smooth:true,data:[128,...f.forecast],itemStyle:{color:'#FFB74D'},
+        lineStyle:{width:3,type:'dashed'}},
+      {name:'实际',type:'line',smooth:true,data:[128,null,null,null,null,null,null],itemStyle:{color:'#37DCF2'},lineStyle:{width:3}},
+    ]
+  });
+  // wire 追问 AI
+  initQAPanel();
+};
+
+/* ============================================================
+   AI Q&A (追问 AI) — 基于本周诊断数据的意图问答引擎
+   ============================================================ */
+const QA_INTRO='我是你的 AI 经营助手，已加载本周经营诊断数据。可以问我销售额、库存、患者、门店、预测等任何问题。';
+const QA_QUICK=[
+  '通州梨园店为什么没达标？',
+  '本周最大的风险是什么？',
+  '依从性为什么下降？',
+  '未来6周销售预测？',
+  '哪些品类增长最快？',
+];
+
+// 知识库：关键词 → 回答（HTML，可用 .hi/.pos/.neg 着色）
+const QA_KB=[
+  {kw:['通州','梨园','没达标','未达标','垫底','最差','连带率'],
+   a:'<b>通州梨园店</b>连续 2 周未达标：本周销售 <span class="hi">108 万</span>（目标 160 万），达成率仅 <span class="neg">67.5%</span>。<br>根因是<span class="neg">连带率仅 1.8</span>，远低于均值 2.6——导购很少做关联推荐，客单价上不去。<br><b>建议：</b>①开展联合销售培训；②调整导购排班保证高峰在岗；③优化慢病品类陈列，把高频关联药（如降压+降糖）放在一起。',
+   tag:'门店诊断'},
+  {kw:['风险','最大风险','最严重','最紧迫','急'],
+   a:'本周最紧迫的两项风险：<br>①<span class="neg">胰岛素笔芯仅剩 48 支</span>，预计 3 天断货，是慢病刚需，会直接损失销售；<br>②<span class="neg">刘芳等 12 位患者高流失风险</span>（超 60 天未购药+拒访，依从性仅 34%）。<br>如不处置，预计本周损失 <span class="hi">8-12 万元</span>，并影响 12 位慢病患者治疗。建议优先处理高风险项（风险预警页可一键派发任务）。',
+   tag:'风险研判'},
+  {kw:['依从性','用药依从','为什么下降','依从性下降','断药','减量'],
+   a:'用药依从性本周 <span class="neg">72.4%</span>（-1.8%），拖累主要来自<span class="neg">糖尿病与高血压慢病群体</span>的断药与减量趋势。<br>常见原因：患者症状缓解后自行停药、长期用药经济负担、随访中断。<br><b>建议：</b>①对断药患者启动召回（随访管理页有任务）；②提供慢病用药补贴/套餐降低负担；③加强用药教育，强调"症状好转≠可以停药"。',
+   tag:'患者'},
+  {kw:['预测','未来','下周','下个月','趋势预测','还会涨','销售预测'],
+   a:'未来 6 周销售预测（ML 模型，含置信区间）：<br>W13 <span class="hi">132</span> → W15 <span class="hi">141</span> → W18 <span class="pos">156 万</span>，整体<span class="pos">稳步上升</span>。<br>增长主要由糖尿病用药与营养保健品拉动。<br><b>建议：</b>提前备货相关品类，避免增长期缺货。',
+   tag:'预测'},
+  {kw:['品类','增长最快','上升','哪个好卖','趋势品类'],
+   a:'品类增长趋势（预测模型）：<br>①<span class="pos">营养保健品 +22.4%</span>（健康消费升温，建议扩充 3-5 个 SKU）；<br>②<span class="pos">糖尿病用药 +15.2%</span>；<br>③<span class="pos">心脑血管 +8.6%</span>（稳定增长）；<br>④<span class="neg">呼吸系统 -4.1%</span>（季节性回落，正常）。',
+   tag:'品类'},
+  {kw:['销售','销售额','卖了','业绩','多少钱'],
+   a:'本周销售额 <span class="pos">128.6 万元</span>，环比 <span class="pos">+12.4%</span>，超额完成目标 <span class="hi">102.9%</span>。<br>心脑血管+糖尿病两大慢病品类贡献 <span class="hi">45.1%</span>，是增长引擎。',
+   tag:'经营'},
+  {kw:['库存','补货','缺货','断货','胰岛素','呆滞'],
+   a:'库存重点：<br>①<span class="neg">胰岛素笔芯仅剩 48 支</span>（告急，建议补 120 支）；<br>②<span class="neg">维生素E软胶囊等 4 款呆滞</span>，呆滞率 8.5%，占用资金约 12.6 万（建议买赠清仓）；<br>③整体周转天数 28 天（健康）。<br>库存管理页有 AI 一键生成补货单。',
+   tag:'库存'},
+  {kw:['患者','流失','召回','高价值','慢病'],
+   a:'患者：<br>总数 <span class="hi">12,122</span>，高价值 1,248，流失风险 <span class="neg">892</span>（+18）。<br>刘芳等 12 位高流失风险（依从性 34%，60 天未购药）。<br><b>建议：</b>优先电话回访 + 慢病管理礼包，预计可挽回 6-8 位。患者管理页可看完整分层。',
+   tag:'患者'},
+  {kw:['补货','采购','进货'],
+   a:'AI 补货建议（基于销量预测+季节性+库存）：<br>①二甲双胍缓释片 → 补 <span class="hi">480 盒</span>（置信度 92%）；<br>②胰岛素笔芯 → 补 <span class="hi">120 支</span>（95%，紧急）；<br>③氨氯地平片 → 补 240 盒（78%）。库存管理页可一键生成补货单。',
+   tag:'库存'},
+];
+
+function aiAnswer(text){
+  const t=text.toLowerCase();
+  let best=null, bestScore=0;
+  QA_KB.forEach(item=>{
+    let score=0;
+    item.kw.forEach(k=>{ if(t.includes(k.toLowerCase())) score+= (k.length>=3?2:1); });
+    if(score>bestScore){ bestScore=score; best=item; }
+  });
+  if(best && bestScore>0) return {a:best.a, tag:best.tag};
+  // 兜底
+  return {a:'这个问题我没有现成数据，但可以试试更具体的方向，比如：<span class="hi">通州店怎么救</span>、<span class="hi">最大风险</span>、<span class="hi">下周预测</span>、<span class="hi">哪些品类增长</span>。', tag:null};
+}
+
+function initQAPanel(){
+  const panel=$('#qaPanel'); if(!panel) return;
+  const msgs=$('#qaMessages'), quick=$('#qaQuick'), input=$('#qaInput'), send=$('#qaSend');
+  // 渲染快捷问题
+  quick.innerHTML = QA_QUICK.map(q=>`<span class="q">${q}</span>`).join('');
+  $$('.q',quick).forEach(el=>el.onclick=()=>{ input.value=el.textContent; askQA(el.textContent); });
+  // 按钮开关面板
+  $('#btnQA').onclick=()=>{
+    const open=panel.classList.toggle('open');
+    if(open && !msgs.children.length){
+      pushMsg('ai', QA_INTRO);
+      setTimeout(()=>panel.querySelector('.qa-messages').scrollTop=9999,50);
+    }
+    if(open) setTimeout(()=>input.focus(),300);
+  };
+  $('#qaClose').onclick=()=>panel.classList.remove('open');
+  send.onclick=()=>askQA(input.value);
+  input.addEventListener('keydown',e=>{ if(e.key==='Enter') askQA(input.value); });
+}
+
+function pushMsg(role, html){
+  const msgs=$('#qaMessages'); if(!msgs) return;
+  const wrap=$('<div class="qa-msg '+role+'"></div>');
+  const ava=role==='ai'?'AI':'我';
+  wrap.innerHTML=`<div class="qa-ava">${ava}</div><div class="qa-bubble">${html}</div>`;
+  msgs.appendChild(wrap);
+  msgs.scrollTop=msgs.scrollHeight;
+}
+
+function askQA(text){
+  text=(text||'').trim();
+  if(!text) return;
+  const input=$('#qaInput'), send=$('#qaSend'), msgs=$('#qaMessages'); if(!input) return;
+  pushMsg('user', escapeHtml(text));
+  input.value=''; send.disabled=true;
+  // typing indicator
+  const typing=$('<div class="qa-msg ai" id="qaTyping"></div>');
+  typing.innerHTML='<div class="qa-ava">AI</div><div class="qa-bubble"><div class="qa-typing"><span></span><span></span><span></span></div></div>';
+  msgs.appendChild(typing); msgs.scrollTop=msgs.scrollHeight;
+  // hide quick chips after first real question
+  const quick=$('#qaQuick'); if(quick) quick.style.display='none';
+  setTimeout(()=>{
+    typing.remove();
+    const r=aiAnswer(text);
+    const tagHtml = r.tag?`<div style="margin-top:6px"><span class="badge b-accent">${r.tag}</span></div>`:'';
+    pushMsg('ai', r.a+tagHtml);
+    send.disabled=false;
+  }, 650+Math.random()*400);
+}
+
+// escape user input to prevent HTML injection
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- 7. Risk ---------- */
+// Word-cloud layout config for risk items: each risk maps to a tag with
+// a weight (→font size), color (by level) and a pre-computed x/y offset so
+// tags spiral out from center without overlapping.
+const RISK_META={
+  high:{color:'var(--red)',label:'高风险',badge:'b-red',bg:'rgba(255,107,107,.18)',weight:2.2,size:74},
+  mid :{color:'var(--amber)',label:'中风险',badge:'b-amber',bg:'rgba(255,183,77,.18)',weight:1.6,size:60},
+  low :{color:'var(--green)',label:'低风险',badge:'b-green',bg:'rgba(61,220,132,.18)',weight:1.2,size:50},
+};
+const RISK_ICON_P={
+  '库存告急':'<path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>',
+  '患者流失':'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',
+  '库存呆滞':'<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  '经营异常':'<path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/>',
+  '随访完成':'<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+};
+// Extra detail payload for the click-through modal (kept inline & local).
+const RISK_DETAIL={
+  '胰岛素笔芯 3ml 仅剩 48 支':{impact:'预计损失销售',kpis:[['48','当前库存(支)','warn'],['3天','预计断货','hi'],['120','建议调拨(支)','ok']],tags:['慢病刚需','胰岛素','断货预警'],steps:['① 立即从区域仓调拨 120 支胰岛素笔芯','② 通知相关慢病患者分时段预约取药，避免集中缺货','③ 同步设置该 SKU 安全库存阈值 80 支，触发自动补货']},
+  '刘芳 等 12 位患者高流失风险':{impact:'预计流失 12 位患者',kpis:[['12','高流失患者','hi'],['34%','平均依从性','warn'],['6-8','可挽回(位)','ok']],tags:['高价值慢病','拒访','依从性低'],steps:['① 优先电话回访，提供免费用药咨询','② 附赠慢病管理礼包（血糖记录本+耗材券）','③ 对拒访患者改用企业微信图文关怀']},
+  '维生素E软胶囊等 4 款呆滞':{impact:'资金占用 12.6 万',kpis:[['8.5%','呆滞率','warn'],['12.6万','占用资金','hi'],['4','呆滞品(款)','warn']],tags:['营养品','资金占用','清仓'],steps:['① 启动买赠清仓活动（买一赠一周边）','② 联合营养咨询做关联推荐','③ 30 天内消化 60%，剩余转临期特惠']},
+  '通州梨园店连续 2 周未达标':{impact:'缺口 52 万',kpis:[['67.5%','目标达成','warn'],['1.8','连带率','hi'],['52万','销售缺口','warn']],tags:['门店异常','连带率低','排班'],steps:['① 排查导购排班与品类陈列','② 开展联合销售（关联用药）培训','③ 设置每日晨会达成进度同步']},
+  '本周随访完成率回落至 77.8%':{impact:'拒访率 +2.1%',kpis:[['77.8%','完成率','warn'],['12.6%','拒访率','hi'],['+2.1%','环比','warn']],tags:['随访质量','拒访上升','话术'],steps:['① 优化随访话术模板，突出关怀而非推销','② 错峰晚间致电，提升接通率','③ 高拒访患者改用企业微信图文提醒']},
+};
+
+// Distribute N points evenly on a unit sphere surface using the Fibonacci
+// sphere algorithm. Each point → {lat, lon} (radians). The animation driver
+// rotates `lon` over time around the vertical axis to make words orbit.
+function riskSpherePoints(n){
+  const pts=[]; const ga=Math.PI*(3-Math.sqrt(5)); // golden angle
+  for(let i=0;i<n;i++){
+    const y=1-(i/(n-1||1))*2;     // y from 1 → -1
+    const r=Math.sqrt(1-y*y);     // radius at this latitude
+    const theta=ga*i;
+    pts.push({lat:Math.asin(y), lon:theta}); // lat in [-π/2,π/2], lon in [0,2π)
+  }
+  return pts;
+}
+
+// Category map: group risk `type` into business domains for the list.
+const RISK_CATEGORY={
+  '库存告急':{key:'stock',name:'库存风险',icon:'<path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>'},
+  '库存呆滞':{key:'stock',name:'库存风险',icon:'<path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>'},
+  '患者流失':{key:'patient',name:'患者风险',icon:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>'},
+  '经营异常':{key:'operation',name:'经营风险',icon:'<path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/>'},
+  '随访完成':{key:'followup',name:'随访风险',icon:'<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>'},
+};
+const RISK_CAT_ORDER=['stock','patient','operation','followup'];
+
+VIEWS.risk = ()=>{
+  const risks=MOCK.risks;
+  const h=risks.filter(r=>r.level==='high').length;
+  const m=risks.filter(r=>r.level==='mid').length;
+  const l=risks.filter(r=>r.level==='low').length;
+  // spread risk words on a unit sphere (fibonacci), then orbit by rotating lon
+  const pts=riskSpherePoints(risks.length);
+  // group risks by category for the list
+  const groups={}; RISK_CAT_ORDER.forEach(k=>groups[k]=[]);
+  risks.forEach((r,i)=>{ const cat=RISK_CATEGORY[r.type]; if(cat) groups[cat.key].push({...r,_i:i}); });
+
+  return `
+  <div class="view" data-view="risk">
+    <div class="strip mb-16">
+      <div class="strip-item"><div class="strip-label">高风险</div><div class="strip-val" style="color:var(--red)">${h}</div></div>
+      <div class="strip-item"><div class="strip-label">中风险</div><div class="strip-val" style="color:var(--amber)">${m}</div></div>
+      <div class="strip-item"><div class="strip-label">低风险</div><div class="strip-val" style="color:var(--green)">${l}</div></div>
+      <div class="strip-item"><div class="strip-label">待处理</div><div class="strip-val accent">${risks.length}</div></div>
+      <div class="strip-item"><div class="strip-label">本周已处置</div><div class="strip-val">18</div></div>
+    </div>
+    <div class="ai-card mb-16">
+      <div class="ai-head"><div class="ai-avatar">${svg('<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>',1.8)}</div>
+        <div><div class="ai-title">AI 风险综合研判</div><div class="card-sub">已识别 ${risks.length} 项风险 · 词绕核心球旋转 · 点击查看详情</div></div></div>
+      <div class="ai-body"><p>当前最紧迫的是 <span class="neg">胰岛素笔芯库存告急</span>（3 天内断货风险）与 <span class="neg">12 位慢病患者高流失风险</span>。这两项如不及时处置，预计本周将损失销售额约 <span class="hi">8-12 万元</span>，并影响 12 位慢病患者的持续治疗。建议优先处置高风险项。</p></div>
+    </div>
+    <div class="rwc-wrap mb-16">
+      <div class="rwc" id="riskCloud">
+        <div class="rwc-bg"></div>
+        <div class="rwc-atmo"></div>
+        <div class="rwc-core"></div>
+        ${risks.map((r,idx)=>{
+          const meta=RISK_META[r.level];
+          const p=pts[idx];
+          const name=r.title.replace(/\s*等.*$/,'').replace(/仅剩.*$/,'').trim() || r.title;
+          const fs=Math.round(13 + meta.weight*3.2); // weight → font size
+          return `<div class="rwc-tag" data-i="${idx}" data-lat="${p.lat.toFixed(4)}" data-lon="${p.lon.toFixed(4)}"
+              style="--c:${meta.color};font-size:${fs}px">
+            ${name}<span class="rwc-sub">${meta.label}</span>
+          </div>`;
+        }).join('')}
+        <div class="rwc-hint">
+          <span><span class="kbd">悬停</span> 暂停聚焦</span>
+          <span><span class="kbd">点击</span> 查看详情</span>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div class="card-title">风险清单 <span class="tag">按类别分组 · 点击展开详情</span></div></div>
+      ${RISK_CAT_ORDER.filter(k=>groups[k].length).map(k=>{
+        const cat=RISK_CATEGORY[groups[k][0].type];
+        return `<div class="rgrp">
+          <div class="rgrp-head">
+            <div class="rgrp-ico">${svg(cat.icon)}</div>
+            <span class="rgrp-name">${cat.name}</span>
+            <span class="rgrp-count">${groups[k].length} 项</span>
+            <span class="rgrp-bar"></span>
+          </div>
+          ${groups[k].map(r=>`
+            <div class="risk ${r.level}" style="cursor:pointer" data-i="${r._i}">
+              <div class="risk-icon">${svg(RISK_ICON_P[r.type]||RISK_ICON_P['经营异常'])}</div>
+              <div class="risk-body">
+                <div class="risk-title">${r.title}</div>
+                <div class="risk-meta">${r.meta}</div>
+                <div class="flex" style="gap:8px"><span class="badge ${RISK_META[r.level].badge}">${r.type}</span>
+                  <span class="badge b-gray">${RISK_META[r.level].label}</span></div>
+                <div class="risk-ai"><b>AI 处置建议：</b>${r.ai}</div>
+              </div>
+            </div>`).join('')}
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+};
+
+// open the rich risk detail modal
+function openRiskDetail(idx){
+  const r=MOCK.risks[idx]; if(!r) return;
+  const meta=RISK_META[r.level];
+  const det=RISK_DETAIL[r.title]||{impact:'详见处置建议',kpis:[],tags:[r.type],steps:[r.ai]};
+  $$('.modal-mask').forEach(m=>m.remove());
+  const mask=$('<div class="modal-mask"></div>');
+  mask.innerHTML=`<div class="rdlg" style="--bc:${meta.bg};--bc-color:${meta.color}">
+    <div class="rdlg-banner">
+      <span class="rdlg-level"><span class="badge ${meta.badge}">${meta.label}</span></span>
+      <div class="rdlg-row1">
+        <div class="rdlg-ico">${svg(RISK_ICON_P[r.type]||RISK_ICON_P['经营异常'],2)}</div>
+        <div style="flex:1">
+          <div class="rdlg-t">${r.title}</div>
+          <div class="rdlg-m">${r.meta}</div>
+        </div>
+      </div>
+    </div>
+    <div class="rdlg-body">
+      ${det.kpis.length?`<div class="rdlg-kpis">${det.kpis.map(([v,k,cls])=>`<div class="rdlg-kpi"><div class="v ${cls||''}">${v}</div><div class="k">${k}</div></div>`).join('')}</div>`:''}
+      <div class="rdlg-tl">${det.tags.map(t=>`<span class="badge b-gray">${t}</span>`).join('')}<span class="badge b-accent">影响：${det.impact}</span></div>
+      <div class="rdlg-sec">
+        <div class="lab"><span class="dot"></span>AI 处置建议</div>
+        <p>${r.ai}</p>
+      </div>
+      <div class="rdlg-sec">
+        <div class="lab"><span class="dot"></span>分步处置方案</div>
+        ${det.steps.map(s=>`<p style="margin-top:6px">${s}</p>`).join('')}
+      </div>
+    </div>
+    <div class="rdlg-foot">
+      <button class="btn" id="rdIgnore">忽略</button>
+      <button class="btn" id="rdDispatch">派发任务</button>
+      <button class="btn primary" id="rdHandle">立即处置</button>
+    </div>
+  </div>`;
+  document.body.appendChild(mask);
+  requestAnimationFrame(()=>mask.classList.add('show'));
+  const close=()=>mask.remove();
+  mask.addEventListener('click',e=>{ if(e.target===mask) close(); });
+  $('#rdIgnore').onclick=()=>{ close(); toast('已忽略该风险'); };
+  $('#rdDispatch').onclick=()=>{ close(); toast('已派发任务给责任人'); };
+  $('#rdHandle').onclick=()=>{ close(); toast('已进入处置流程'); };
+}
+
+VIEWS.risk.charts=()=>{
+  const cloud=$('#riskCloud'); if(!cloud) return;
+  const tags=$$('.rwc-tag',cloud).map(el=>({
+    el, lat:Number(el.dataset.lat), lon:Number(el.dataset.lon)
+  }));
+  // orbit radius scales with container width; clamp to keep words inside
+  const R=Math.min(cloud.clientWidth*0.36, 188);
+  const cx=cloud.clientWidth/2, cy=cloud.clientHeight/2;
+  let rot=0, paused=false, raf=0, last=performance.now();
+
+  function frame(now){
+    const dt=Math.min(0.05,(now-last)/1000); last=now;
+    if(!paused) rot += dt*0.5; // radians/sec around vertical axis
+    for(const t of tags){
+      const lon=t.lon+rot;
+      const cl=Math.cos(t.lat), sl=Math.sin(t.lat);
+      const cln=Math.cos(lon), sln=Math.sin(lon);
+      // project unit-sphere point to screen + depth
+      const x=cx+R*cl*sln;          // horizontal screen pos
+      const y=cy-R*sl*0.92;          // vertical (slightly squashed for perspective)
+      const z=cl*cln;                // +1 front, -1 back
+      const front=z>=0;
+      // depth-based scale & opacity
+      const sc=0.55+0.6*Math.max(0,z);   // front ~1.15, edge ~0.55
+      const op=front?(0.55+0.45*z):(0.12+0.12*(1+z)); // back dimmer
+      t.el.style.left=x+'px';
+      t.el.style.top=y+'px';
+      t.el.style.transform=`translate(-50%,-50%) scale(${sc.toFixed(3)})`;
+      t.el.style.opacity=op.toFixed(3);
+      t.el.style.zIndex=front?(100+Math.round(z*50)):0;
+      t.el.style.pointerEvents=front?'auto':'none';
+    }
+    raf=requestAnimationFrame(frame);
+  }
+  // hover pauses rotation & focuses; dim-others handled by CSS .rwc:hover
+  cloud.addEventListener('mouseenter',()=>paused=true);
+  cloud.addEventListener('mouseleave',()=>paused=false);
+  tags.forEach(t=>{
+    t.el.addEventListener('mouseenter',()=>t.el.classList.add('focus'));
+    t.el.addEventListener('mouseleave',()=>t.el.classList.remove('focus'));
+    t.el.addEventListener('click',()=>openRiskDetail(Number(t.el.dataset.i)));
+  });
+  // start once layout settled
+  requestAnimationFrame(t=>{ last=t; raf=requestAnimationFrame(frame); });
+  // pause when tab hidden to save CPU
+  const onVis=()=>{ if(document.hidden){cancelAnimationFrame(raf);}else{last=performance.now();raf=requestAnimationFrame(frame);} };
+  document.addEventListener('visibilitychange',onVis);
+  // store cleanup so a re-render stops this loop
+  cloud._stop=()=>{ cancelAnimationFrame(raf); document.removeEventListener('visibilitychange',onVis); };
+  // also wire the grouped list rows below
+  $$('.risk[data-i]').forEach(row=>{
+    row.addEventListener('click',()=>openRiskDetail(Number(row.dataset.i)));
+  });
+};
+
+
+/* ============================================================
+   DATA MODEL MANAGER (数据模型 — 2.2)
+   五大主题（零售/库存/患者/疾病/随访）× 实体(表) × 指标
+   主题 / 实体 / 指标 三级 CRUD + localStorage 持久化
+   ============================================================ */
+
+const LS_DM='pmvp.datamodel';
+const ENTITY_ICON='<path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>';
+
+function defaultDataModel(){
+  return [
+    {id:'dm-retail', name:'零售', emoji:'🛒', desc:'以订单为中心，反映门店经营与商品销售全貌',
+     entities:[
+       {id:'e-ord', name:'订单表', fields:[['订单ID','pk'],['门店ID','fk'],['患者ID','fk'],['下单时间',''],['实付金额',''],['状态','']]},
+       {id:'e-pay', name:'订单收费明细表', fields:[['明细ID','pk'],['订单ID','fk'],['支付方式',''],['金额',''],['支付时间','']]},
+       {id:'e-drug', name:'订单药品关联关系表', fields:[['关联ID','pk'],['订单ID','fk'],['药品SKU','fk'],['数量',''],['单价','']]},
+     ],
+     metrics:[
+       {id:'m-sales', name:'销售额', formula:'统计周期内所有成交订单的实际收款总金额', desc:'衡量整体经营规模'},
+       {id:'m-avg', name:'客单价', formula:'周期内总成交金额 ÷ 成交订单数', desc:'单次消费购买力'},
+       {id:'m-repur', name:'复购率', formula:'周期内产生2次及以上购买的客户 ÷ 全部成交客户', desc:'客户黏性'},
+       {id:'m-hot', name:'热销排行', formula:'按销量/销售额从高到低排序的商品榜单', desc:'明星商品识别'},
+       {id:'m-slow', name:'滞销排行', formula:'按销量从低到高、长期无成交的商品榜单', desc:'清仓淘汰对象'},
+       {id:'m-move', name:'动销率', formula:'有卖出记录的商品 ÷ 店铺所有上架商品', desc:'整体滞销库存比例'},
+       {id:'m-attach', name:'连带率', formula:'周期内销售总件数 ÷ 成交订单数', desc:'导购搭配销售能力'},
+     ]},
+    {id:'dm-stock', name:'库存', emoji:'📦', desc:'关联订单、库存、采购，支撑周转与补货决策',
+     entities:[
+       {id:'e-ord2', name:'订单表', fields:[['订单ID','pk'],['门店ID','fk'],['实付金额','']]},
+       {id:'e-d2', name:'订单药品关联关系表', fields:[['关联ID','pk'],['订单ID','fk'],['药品SKU','fk'],['数量','']]},
+       {id:'e-stock', name:'药品库存', fields:[['库存ID','pk'],['药品SKU','fk'],['门店ID','fk'],['库存量',''],['有效期','']]},
+       {id:'e-smove', name:'药品库存变动表', fields:[['变动ID','pk'],['库存ID','fk'],['变动类型',''],['数量',''],['时间','']]},
+       {id:'e-pur', name:'采购表', fields:[['采购单ID','pk'],['供应商',''],['采购时间',''],['总金额','']]},
+       {id:'e-purd', name:'采购明细表', fields:[['明细ID','pk'],['采购单ID','fk'],['药品SKU','fk'],['数量',''],['进价','']]},
+     ],
+     metrics:[
+       {id:'m-turn', name:'库存周转天数', formula:'平均库存成本 ÷ 周期销售成本 × 周期天数', desc:'资金占用效率'},
+       {id:'m-short', name:'缺货率', formula:'缺货订单数 ÷ 总订单数 × 100%', desc:'销售损失风险'},
+       {id:'m-exp', name:'临期率', formula:'临期商品库存金额 ÷ 总库存金额 × 100%', desc:'损耗与清仓预警'},
+       {id:'m-safe', name:'安全库存预测', formula:'日均销量 × 补货到货周期', desc:'避免补货途中卖空'},
+       {id:'m-dead', name:'呆滞库存率', formula:'连续90天无销量库存金额 ÷ 总库存金额 × 100%', desc:'清仓释放资金'},
+     ]},
+    {id:'dm-patient', name:'患者', emoji:'🧑‍⚕️', desc:'以患者档案为核心，刻画患者全生命周期',
+     entities:[
+       {id:'e-ord3', name:'订单表', fields:[['订单ID','pk'],['患者ID','fk'],['实付金额','']]},
+       {id:'e-pay2', name:'订单收费明细表', fields:[['明细ID','pk'],['订单ID','fk'],['金额','']]},
+       {id:'e-drug3', name:'订单药品关联关系表', fields:[['关联ID','pk'],['订单ID','fk'],['药品SKU','fk']]},
+       {id:'e-cycle', name:'用药周期表', fields:[['周期ID','pk'],['患者ID','fk'],['药品SKU','fk'],['起止时间',''],['剂量','']]},
+       {id:'e-cust', name:'客户患者表', fields:[['患者ID','pk'],['姓名',''],['年龄',''],['建档时间',''],['标签','']]},
+     ],
+     metrics:[
+       {id:'m-active', name:'活跃患者', formula:'周期内有到店、复诊、购药、咨询等有效行为的患者', desc:'运营覆盖质量'},
+       {id:'m-lost', name:'流失患者', formula:'超过设定周期未产生复诊、购药、互动行为的患者', desc:'召回挽留对象'},
+       {id:'m-hv', name:'高价值患者', formula:'长期持续购药、客单价高、复购频繁、多种慢病的患者', desc:'重点维护对象'},
+       {id:'m-comply', name:'用药依从性', formula:'实际购药天数 ÷ 理论应服药天数 × 100%', desc:'治疗效果与干预必要性'},
+       {id:'m-life', name:'患者生命周期', formula:'从首次建档/初诊到流失的全过程', desc:'分层运营与价值挖掘'},
+     ]},
+    {id:'dm-disease', name:'疾病', emoji:'🩺', desc:'以病种/适应症为基础，建立疾病与用药关联',
+     entities:[
+       {id:'e-dis', name:'病种表', fields:[['病种ID','pk'],['病种名称',''],['所属科室',''],['慢病标记','']]},
+       {id:'e-ind', name:'适应症表', fields:[['适应症ID','pk'],['病种ID','fk'],['药品SKU','fk'],['描述','']]},
+     ],
+     metrics:[
+       {id:'m-plan', name:'疾病/用药计划', formula:'按病种关联的标准用药方案集合', desc:'规范化治疗依据'},
+       {id:'m-distrend', name:'病种趋势', formula:'某病种患者数量增长率', desc:'配套管理服务依据'},
+     ]},
+    {id:'dm-followup', name:'随访', emoji:'📞', desc:'以随访任务为核心，记录执行与患者反馈',
+     entities:[
+       {id:'e-task', name:'项目随访任务表', fields:[['任务ID','pk'],['患者ID','fk'],['随访项目',''],['计划时间',''],['状态',''],['执行人','']]},
+     ],
+     metrics:[
+       {id:'m-done', name:'随访完成率', formula:'实际完成有效随访人数 ÷ 应随访总人数 × 100%', desc:'随访执行质量'},
+       {id:'m-refuse', name:'拒访率', formula:'明确拒绝随访的患者数 ÷ 应随访总人数 × 100%', desc:'话术优化方向'},
+       {id:'m-change', name:'用药状态变化率', formula:'周期内用药方案变更患者数 ÷ 随访总患者数 × 100%', desc:'病情/方案变化监控'},
+     ]},
+    // ★ ML-mined theme — AI 自动挖掘的新主题（功能亮点）
+    {id:'dm-ml-mined', name:'用药关联挖掘', emoji:'🧬', ml:true, confidence:0.91,
+     desc:'机器学习自动挖掘出的隐性主题：平台对 12,122 位患者的处方与购药记录做频繁项集挖掘（FP-Growth）与患者聚类（K-Means），发现肉眼难以察觉的「联合用药组合」与「隐藏患者亚群」。',
+     entities:[
+       {id:'e-ml-rule', name:'关联规则表', fields:[['规则ID','pk'],['前项药品集',''],['后项药品',''],['支持度',''],['置信度',''],['提升度','']]},
+       {id:'e-ml-cluster', name:'患者聚类表', fields:[['聚类ID','pk'],['患者ID','fk'],['簇编号',''],['特征向量',''],['代表性标签','']]},
+       {id:'e-ml-cohort', name:'联合用药亚群表', fields:[['亚群ID','pk'],['药品组合',''],['患者数',''],['平均客单价',''],['风险标记','']]},
+     ],
+     metrics:[
+       {id:'m-ml-lift', name:'关联提升度', formula:'置信度 ÷ 后项药品基准购买率；>1 表示正相关', desc:'挖掘强关联药品组合'},
+       {id:'m-ml-support', name:'关联支持度', formula:'同时购买前后项的患者数 ÷ 总患者数 × 100%', desc:'组合的普遍程度'},
+       {id:'m-ml-silent', name:'隐性联合用药率', formula:'同时服用≥3种处方药、但未被显式建档为联合用药方案的患者占比', desc:'识别被忽略的用药风险'},
+       {id:'m-ml-cocluster', name:'聚类重叠率', formula:'同时落入多个患者簇的患者数 ÷ 总患者数 × 100%', desc:'发现多病共病亚群'},
+     ],
+     findings:[
+       {rule:'阿托伐他汀 + 氨氯地平 → 缬沙坦', support:'8.6%', confidence:'73%', lift:'2.4×', note:'高血压三联用药强关联，建议打包慢病管理方案'},
+       {rule:'二甲双胍 + 格列美脲 → 阿卡波糖', support:'6.2%', confidence:'68%', lift:'2.1×', note:'糖尿病阶梯用药组合，可配套血糖监测服务'},
+       {rule:'奥美拉唑 + 阿司匹林 → 氯吡格雷', support:'4.1%', confidence:'61%', lift:'1.9×', note:'心血管+护胃联合方案，关注出血风险'},
+       {rule:'缬沙坦 + 二甲双胍', support:'12.4%', confidence:'—', lift:'—', note:'高血压合并糖尿病共病患者群（约1,503人），高价值慢病画像'},
+     ]},
+  ];
+}
+
+let DATA_MODEL = load(LS_DM,null) || defaultDataModel();
+let DM_CURRENT = DATA_MODEL[0]?DATA_MODEL[0].id:null;
+let DM_TAB = 'entity';   // 'entity' | 'metric'
+let DM_NEXT = 5000;
+
+function dmTheme(id){ return DATA_MODEL.find(t=>t.id===id); }
+
+// ── Entity field chip ──
+function fieldChip([name,type]){
+  const cls=type==='pk'?'pk':type==='fk'?'fk':'';
+  const tag=type==='pk'?'PK':type==='fk'?'FK':'';
+  return `<span class="field-chip ${cls}">${tag?tag+' ':''}${name}</span>`;
+}
+
+VIEWS.datamodel = ()=>`
+  <div class="view" data-view="datamodel">
+    <div class="dm-layout">
+      <div class="dm-themes" id="dmThemes"></div>
+      <div class="dm-main" id="dmMain"></div>
+    </div>
+  </div>
+`;
+VIEWS.datamodel.charts = ()=>{ renderDmThemes(); renderDmMain(); };
+
+function renderDmThemes(){
+  const box=$('#dmThemes'); if(!box) return;
+  box.innerHTML = DATA_MODEL.map(t=>`
+    <div class="dm-theme ${t.id===DM_CURRENT?'active':''} ${t.ml?'ml':''}" data-id="${t.id}">
+      <div class="dt-count"><b>${t.entities.length}</b>表 · <b>${t.metrics.length}</b>指标${t.findings?` · <b>${t.findings.length}</b>发现`:''}</div>
+      <div class="dt-name"><span class="dt-emoji">${t.emoji}</span>${t.name}</div>
+      <div class="dt-desc">${(t.desc||'').split('：')[0]}${t.ml?'…':''}</div>
+    </div>`).join('') +
+    `<div class="dm-theme-add" id="dmThemeAdd">＋ 新建主题</div>`;
+  $$('.dm-theme',box).forEach(el=>el.onclick=()=>{ DM_CURRENT=el.dataset.id;
+    const th=dmTheme(DM_CURRENT); DM_TAB = (th&&th.findings)?'finding':'entity';
+    renderDmThemes(); renderDmMain(); });
+  $('#dmThemeAdd').onclick=()=>dmThemeForm(null);
+}
+
+function renderDmMain(){
+  const main=$('#dmMain'); if(!main) return;
+  const t=dmTheme(DM_CURRENT);
+  if(!t){ main.innerHTML='<div class="muted" style="padding:40px;text-align:center">请选择左侧主题，或新建主题</div>'; return; }
+  main.innerHTML = `
+    <div class="dm-main-head">
+      <div class="dmh-title"><span style="font-size:20px">${t.emoji}</span>${t.name}主题
+        <button class="w-tool" id="dmThemeEdit" title="编辑主题" style="margin-left:4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+        <button class="w-tool danger" id="dmThemeDel" title="删除主题"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6"/></svg></button>
+      </div>
+      <div class="dmh-spacer"></div>
+      <span class="card-sub">${t.ml?'机器学习自动挖掘 · 非人工建模':(t.desc||'')}</span>
+    </div>
+    ${t.ml?`
+    <div class="ml-banner">
+      <div class="mlb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#0a1628" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></div>
+      <div style="flex:1">
+        <div class="mlb-title"><span class="ml-tag">AI 挖掘</span>这是一个由机器学习自动发现的新主题 <span style="color:var(--text-3);font-weight:400">· 置信度 ${(t.confidence*100).toFixed(0)}%</span></div>
+        <div class="mlb-text">${t.desc}</div>
+      </div>
+    </div>`:''}
+    <div class="dm-subtabs">
+      ${t.findings?`<span class="tab ${DM_TAB==='finding'?'active':''}" data-tab="finding">✨ 挖掘发现 <b class="muted" style="font-weight:400">·${t.findings.length}</b></span>`:''}
+      <span class="tab ${DM_TAB==='entity'?'active':''}" data-tab="entity">实体 (表) <b class="muted" style="font-weight:400">·${t.entities.length}</b></span>
+      <span class="tab ${DM_TAB==='metric'?'active':''}" data-tab="metric">指标 <b class="muted" style="font-weight:400">·${t.metrics.length}</b></span>
+    </div>
+    ${t.findings?`<div class="dm-panel ${DM_TAB==='finding'?'active':''}" id="dmPanelFinding"></div>`:''}
+    <div class="dm-panel ${DM_TAB==='entity'?'active':''}" id="dmPanelEntity"></div>
+    <div class="dm-panel ${DM_TAB==='metric'?'active':''}" id="dmPanelMetric"></div>
+  `;
+  $('#dmThemeEdit').onclick=()=>dmThemeForm(t);
+  $('#dmThemeDel').onclick=()=>{ if(!confirm(`删除主题「${t.name}」及其所有实体/指标？`)) return;
+    DATA_MODEL=DATA_MODEL.filter(x=>x.id!==t.id); save(LS_DM,DATA_MODEL);
+    DM_CURRENT=DATA_MODEL[0]?DATA_MODEL[0].id:null; renderDmThemes(); renderDmMain(); toast('主题已删除'); };
+  $$('.dm-subtabs .tab').forEach(s=>s.onclick=()=>{ DM_TAB=s.dataset.tab; renderDmMain(); });
+  if(t.findings) renderDmFindings(t);
+  renderDmEntities(t);
+  renderDmMetrics(t);
+}
+
+// ★ ML mined findings (association rules)
+function renderDmFindings(t){
+  const box=$('#dmPanelFinding'); if(!box) return;
+  box.innerHTML = `
+    <div class="card-sub" style="margin-bottom:12px;color:var(--text-2);font-size:12.5px;line-height:1.6">
+      以下规则由 <b style="color:var(--purple)">频繁项集挖掘 (FP-Growth)</b> 从真实处方与购药记录中自动发现，<b style="color:var(--text)">非人工配置</b>。
+      「提升度 > 1」表示前项与后项正相关，是值得打包运营的强关联组合。
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>关联规则</th><th class="th-num">支持度</th><th class="th-num">置信度</th><th class="th-num">提升度</th><th>业务洞察</th></tr></thead>
+        <tbody>
+          ${t.findings.map(r=>`<tr>
+            <td><div class="mlr-rule" style="font-weight:600">${ruleHtml(r.rule)}</div></td>
+            <td class="num">${r.support}</td>
+            <td class="num">${r.confidence}</td>
+            <td class="num" style="color:${r.lift!=='—'?'var(--green)':'var(--text-3)'};font-weight:700">${r.lift}</td>
+            <td style="font-size:12px;color:var(--text-2)">${r.note}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+    <div class="ml-banner" style="margin-top:14px;border-color:var(--accent-2)">
+      <div class="mlb-icon" style="background:linear-gradient(135deg,var(--accent),var(--green))"><svg viewBox="0 0 24 24" fill="none" stroke="#0a1628" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+      <div style="flex:1">
+        <div class="mlb-title" style="color:var(--accent)">可执行建议</div>
+        <div class="mlb-text">可将上述强关联药品组合打包为<b>「慢病联合用药方案」</b>，在门店做组合陈列与套餐推荐；对共病亚群（如缬沙坦+二甲双胍约 1,503 人）推送个性化健康管理服务，预计可提升客单价与复购率。</div>
+      </div>
+    </div>
+  `;
+}
+function ruleHtml(rule){
+  // split on → to color arrow
+  return rule.replace(/→/g,'<span class="arr">→</span>').replace(/\+/g,'<span class="arr">+</span>');
+}
+
+function renderDmEntities(t){
+  const box=$('#dmPanelEntity'); if(!box) return;
+  box.innerHTML = `<div class="dm-entities">` +
+    t.entities.map(e=>`
+      <div class="dm-entity" data-eid="${e.id}">
+        <div class="de-acts">
+          <button data-act="edit" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+          <button class="del" data-act="del" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6"/></svg></button>
+        </div>
+        <div class="de-name"><span class="de-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ENTITY_ICON}</svg></span>${e.name}</div>
+        <div class="de-fields">${e.fields.map(fieldChip).join('')}</div>
+      </div>`).join('') +
+    `<div class="dm-entity-add" id="dmEntityAdd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>新建实体</div>`
+    + `</div>`;
+  $$('.dm-entity',box).forEach(el=>{
+    $$('button',el).forEach(b=>b.onclick=(ev)=>{ ev.stopPropagation();
+      if(b.dataset.act==='edit') dmEntityForm(t, t.entities.find(x=>x.id===el.dataset.eid));
+      else if(b.dataset.act==='del'){ const e=t.entities.find(x=>x.id===el.dataset.eid);
+        if(confirm(`删除实体「${e.name}」？`)){ t.entities=t.entities.filter(x=>x.id!==e.id); save(LS_DM,DATA_MODEL); renderDmThemes(); renderDmMain(); toast('实体已删除'); } }
+    });
+  });
+  $('#dmEntityAdd').onclick=()=>dmEntityForm(t,null);
+}
+
+function renderDmMetrics(t){
+  const box=$('#dmPanelMetric'); if(!box) return;
+  box.innerHTML = t.metrics.length?`<div class="tbl-wrap"><table>
+    <thead><tr><th>指标名称</th><th>计算口径</th><th>业务含义</th><th style="width:90px">操作</th></tr></thead>
+    <tbody>${t.metrics.map(m=>`<tr>
+      <td><b>${m.name}</b></td><td style="font-size:12px;color:var(--text-2)">${m.formula}</td>
+      <td style="font-size:12px;color:var(--text-2)">${m.desc}</td>
+      <td>
+        <button class="w-tool" data-act="edit" data-mid="${m.id}" title="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+        <button class="w-tool danger" data-act="del" data-mid="${m.id}" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6"/></svg></button>
+      </td></tr>`).join('')}</tbody></table></div>`
+    : `<div class="mgr-empty">该主题暂无指标，点击下方按钮添加</div>`;
+  box.innerHTML += `<button class="btn primary" id="dmMetricAdd" style="margin-top:14px"><svg style="width:14px;height:14px;display:inline;vertical-align:-2px;margin-right:4px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>新建指标</button>`;
+  $$('#dmPanelMetric button[data-act]').forEach(b=>b.onclick=()=>{
+    const m=t.metrics.find(x=>x.id===b.dataset.mid);
+    if(b.dataset.act==='edit') dmMetricForm(t,m);
+    else if(b.dataset.act==='del'){ if(confirm(`删除指标「${m.name}」？`)){ t.metrics=t.metrics.filter(x=>x.id!==m.id); save(LS_DM,DATA_MODEL); renderDmThemes(); renderDmMain(); toast('指标已删除'); } }
+  });
+  $('#dmMetricAdd').onclick=()=>dmMetricForm(t,null);
+}
+
+/* ── Forms (CRUD) ── */
+function dmThemeForm(existing){
+  const c=existing||{name:'',emoji:'📊',desc:''};
+  const isEdit=!!existing;
+  const mask=$('<div class="modal-mask"></div>');
+  mask.innerHTML=`<div class="modal"><div class="modal-head">
+    <div class="m-title">${isEdit?'编辑主题':'新建数据主题'}</div>
+    <button class="m-close" id="tClose"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div><div class="modal-body"><div class="form-grid">
+      <div class="form-row"><label class="form-label">主题名称 <span class="req">*</span></label><input class="input" id="tName" value="${c.name}" placeholder="如：会员"></div>
+      <div class="form-row"><label class="form-label">图标 Emoji</label><input class="input" id="tEmoji" value="${c.emoji}" maxlength="2" placeholder="📊"></div>
+      <div class="form-row full"><label class="form-label">主题描述</label><input class="input" id="tDesc" value="${c.desc}" placeholder="该主题的核心职责"></div>
+    </div></div>
+    <div class="modal-foot"><span class="m-count">${isEdit?'编辑模式':'新建模式'}</span>
+      <button class="btn" id="tCancel">取消</button><button class="btn primary" id="tSave">${isEdit?'保存':'创建主题'}</button>
+    </div></div>`;
+  document.body.appendChild(mask); mask.classList.add('show');
+  $('#tClose').onclick=()=>mask.remove(); $('#tCancel').onclick=()=>mask.remove();
+  $('#tSave').onclick=()=>{ const name=$('#tName').value.trim(); if(!name){toast('请填写主题名称');return;}
+    const data={name, emoji:$('#tEmoji').value.trim()||'📊', desc:$('#tDesc').value.trim()};
+    if(isEdit) Object.assign(existing,data);
+    else { const nt={id:'dm-'+Date.now(), entities:[], metrics:[], ...data}; DATA_MODEL.push(nt); DM_CURRENT=nt.id; }
+    save(LS_DM,DATA_MODEL); mask.remove(); renderDmThemes(); renderDmMain(); toast(isEdit?'已保存':'主题已创建');
+  };
+}
+
+function dmEntityForm(theme, existing){
+  const c=existing||{name:'',fields:[]};
+  const isEdit=!!existing;
+  const fields=c.fields.length?c.fields:[['',''],['','']];
+  const mask=$('<div class="modal-mask"></div>');
+  mask.innerHTML=`<div class="modal"><div class="modal-head">
+    <div class="m-title">${isEdit?'编辑实体':'新建实体'} · ${theme.name}主题</div>
+    <button class="m-close" id="eClose"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div><div class="modal-body">
+      <div class="form-row"><label class="form-label">实体/表名称 <span class="req">*</span></label><input class="input" id="eName" value="${c.name}" placeholder="如：处方表"></div>
+      <div class="form-row" style="margin-top:14px"><label class="form-label">字段列表 <span class="muted" style="font-weight:400">(PK=主键 · FK=外键 · 空=普通字段)</span></label></div>
+      <div id="eFields"></div>
+      <button class="btn" id="eAddField" style="margin-top:8px"><svg style="width:13px;height:13px;display:inline;vertical-align:-2px;margin-right:4px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>添加字段</button>
+    </div>
+    <div class="modal-foot"><span class="m-count">${isEdit?'编辑模式':'新建模式'}</span>
+      <button class="btn" id="eCancel">取消</button><button class="btn primary" id="eSave">${isEdit?'保存':'创建实体'}</button>
+    </div></div>`;
+  document.body.appendChild(mask); mask.classList.add('show');
+  const fbox=$('#eFields');
+  const renderRows=()=>{ fbox.innerHTML=fields.map((f,i)=>`
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <input class="input fe-name" data-i="${i}" placeholder="字段名" value="${f[0]}" style="flex:3">
+      <select class="select fe-type" data-i="${i}" style="flex:1">
+        <option value="" ${f[1]===''?'selected':''}>普通</option>
+        <option value="pk" ${f[1]==='pk'?'selected':''}>PK 主键</option>
+        <option value="fk" ${f[1]==='fk'?'selected':''}>FK 外键</option>
+      </select>
+      <button class="w-tool danger fe-del" data-i="${i}" title="删除字段"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>`).join('');
+    $$('.fe-name',fbox).forEach(el=>el.oninput=e=>{fields[e.target.dataset.i][0]=e.target.value;});
+    $$('.fe-type',fbox).forEach(el=>el.onchange=e=>{fields[e.target.dataset.i][1]=e.target.value;});
+    $$('.fe-del',fbox).forEach(el=>el.onclick=e=>{const i=e.currentTarget.dataset.i; fields.splice(i,1); renderRows();});
+  };
+  renderRows();
+  $('#eAddField').onclick=()=>{ fields.push(['','']); renderRows(); };
+  $('#eClose').onclick=()=>mask.remove(); $('#eCancel').onclick=()=>mask.remove();
+  $('#eSave').onclick=()=>{ const name=$('#eName').value.trim(); if(!name){toast('请填写实体名称');return;}
+    const cleanFields=fields.filter(f=>f[0].trim()).map(f=>[f[0].trim(),f[1]]);
+    if(cleanFields.length===0){toast('至少添加一个字段');return;}
+    if(isEdit){ existing.name=name; existing.fields=cleanFields; }
+    else { theme.entities.push({id:'e-'+(DM_NEXT++), name, fields:cleanFields}); }
+    save(LS_DM,DATA_MODEL); mask.remove(); renderDmThemes(); renderDmMain(); toast(isEdit?'已保存':'实体已创建');
+  };
+}
+
+function dmMetricForm(theme, existing){
+  const c=existing||{name:'',formula:'',desc:''};
+  const isEdit=!!existing;
+  const mask=$('<div class="modal-mask"></div>');
+  mask.innerHTML=`<div class="modal"><div class="modal-head">
+    <div class="m-title">${isEdit?'编辑指标':'新建指标'} · ${theme.name}主题</div>
+    <button class="m-close" id="mClose2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div><div class="modal-body"><div class="form-grid">
+      <div class="form-row full"><label class="form-label">指标名称 <span class="req">*</span></label><input class="input" id="mName" value="${c.name}" placeholder="如：客单价"></div>
+      <div class="form-row full"><label class="form-label">计算口径 <span class="req">*</span></label><input class="input" id="mFormula" value="${c.formula}" placeholder="如：总成交金额 ÷ 成交订单数"></div>
+      <div class="form-row full"><label class="form-label">业务含义</label><input class="input" id="mDesc" value="${c.desc}" placeholder="该指标衡量什么"></div>
+    </div></div>
+    <div class="modal-foot"><span class="m-count">${isEdit?'编辑模式':'新建模式'}</span>
+      <button class="btn" id="mCancel">取消</button><button class="btn primary" id="mSave">${isEdit?'保存':'创建指标'}</button>
+    </div></div>`;
+  document.body.appendChild(mask); mask.classList.add('show');
+  $('#mClose2').onclick=()=>mask.remove(); $('#mCancel').onclick=()=>mask.remove();
+  $('#mSave').onclick=()=>{ const name=$('#mName').value.trim(), formula=$('#mFormula').value.trim();
+    if(!name){toast('请填写指标名称');return;} if(!formula){toast('请填写计算口径');return;}
+    const data={name, formula, desc:$('#mDesc').value.trim()};
+    if(isEdit) Object.assign(existing,data);
+    else theme.metrics.push({id:'m-'+(DM_NEXT++), ...data});
+    save(LS_DM,DATA_MODEL); mask.remove(); renderDmThemes(); renderDmMain(); toast(isEdit?'已保存':'指标已创建');
+  };
+}
+
+/* ============================================================
+   COMPONENT BUILDER (组件化报表 — 3.1.2)  + 库管理 (CRUD)
+   组件库完全数据驱动：可新增/编辑/删除/配置，并持久化到 localStorage
+   ============================================================ */
+
+// ── 图标库（供组件配置选择）──
+const ICONS = {
+  money:'<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  trend:'<polyline points="3 17 9 11 13 15 21 7"/>',
+  pie:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  bar:'<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+  table:'<rect x="3" y="3" width="18" height="18"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>',
+  grid:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+  activity:'<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',
+  pill:'<path d="M10.5 20.5 20.5 10.5a4.95 4.95 0 0 0-7-7L3.5 13.5a4.95 4.95 0 0 0 7 7z"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/>',
+};
+
+// ── 数据源清单（组件可挂接的真实数据）──
+const DATA_SOURCES = {
+  // KPI 类
+  'kpi.sales':       {label:'销售额',    kpi:MOCK.kpi.sales},
+  'kpi.avgOrder':    {label:'客单价',    kpi:MOCK.kpi.avgOrder},
+  'kpi.repurchase':  {label:'复购率',    kpi:MOCK.kpi.repurchase},
+  'kpi.compliance':  {label:'用药依从性', kpi:MOCK.kpi.compliance},
+  // 图表类
+  'chart.t-sales':   {label:'销售趋势 (折线)'},
+  'chart.t-rev':     {label:'收入日趋势 (柱)'},
+  'chart.t-follow':  {label:'随访执行趋势 (柱)'},
+  'chart.p-cat':     {label:'品类销售占比 (饼)'},
+  'chart.p-layer':   {label:'患者分层 (饼)'},
+  'chart.p-age':     {label:'年龄分布 (柱)'},
+  'chart.bar-stores':{label:'门店排行 (条)'},
+  'chart.bar-hot':   {label:'热销商品 (条)'},
+  // 表格类
+  'table.tbl-inv':   {label:'库存明细表'},
+  'table.tbl-follow':{label:'随访任务表'},
+};
+
+// ── 默认组件库（纯数据，无函数 → 可序列化/持久化）──
+function defaultLib(){
+  return [
+    {id:'kpi-sales',  group:'指标卡',    name:'销售额指标',   icon:'money', size:3, kind:'kpi',   src:'kpi.sales'},
+    {id:'kpi-order',  group:'指标卡',    name:'客单价指标',   icon:'money', size:3, kind:'kpi',   src:'kpi.avgOrder'},
+    {id:'kpi-repur',  group:'指标卡',    name:'复购率指标',   icon:'money', size:3, kind:'kpi',   src:'kpi.repurchase'},
+    {id:'kpi-comply', group:'指标卡',    name:'依从性指标',   icon:'money', size:3, kind:'kpi',   src:'kpi.compliance'},
+    {id:'t-sales',    group:'趋势分析',  name:'销售趋势',     icon:'trend', size:6, kind:'chart', src:'chart.t-sales'},
+    {id:'t-rev',      group:'趋势分析',  name:'收入日趋势',   icon:'trend', size:6, kind:'chart', src:'chart.t-rev'},
+    {id:'t-follow',   group:'趋势分析',  name:'随访执行趋势', icon:'trend', size:6, kind:'chart', src:'chart.t-follow'},
+    {id:'p-cat',      group:'结构 / 分布', name:'品类销售占比', icon:'pie',  size:4, kind:'chart', src:'chart.p-cat'},
+    {id:'p-layer',    group:'结构 / 分布', name:'患者分层',     icon:'pie',  size:4, kind:'chart', src:'chart.p-layer'},
+    {id:'p-age',      group:'结构 / 分布', name:'年龄分布',     icon:'bar',  size:4, kind:'chart', src:'chart.p-age'},
+    {id:'bar-stores', group:'排行 / 表格', name:'门店排行',     icon:'bar',  size:6, kind:'chart', src:'chart.bar-stores'},
+    {id:'bar-hot',    group:'排行 / 表格', name:'热销商品',     icon:'bar',  size:6, kind:'chart', src:'chart.bar-hot'},
+    {id:'tbl-inv',    group:'排行 / 表格', name:'库存明细表',   icon:'table',size:8, kind:'table', src:'table.tbl-inv'},
+    {id:'tbl-follow', group:'排行 / 表格', name:'随访任务表',   icon:'table',size:8, kind:'table', src:'table.tbl-follow'},
+  ];
+}
+
+// ── 默认画布 ──
+function defaultCanvas(){
+  return [
+    {id:1,type:'kpi-sales',size:3},{id:2,type:'kpi-order',size:3},
+    {id:3,type:'kpi-repur',size:3},{id:4,type:'kpi-comply',size:3},
+    {id:5,type:'t-sales',size:8},{id:6,type:'p-cat',size:4},
+    {id:7,type:'bar-stores',size:6},{id:8,type:'bar-hot',size:6},
+  ];
+}
+
+// ── State + persistence ──
+const LS_LIB='pmvp.lib', LS_CANVAS='pmvp.canvas';
+function load(key, fallback){ try{const s=localStorage.getItem(key); return s?JSON.parse(s):null;}catch(e){return null;} }
+function save(key,val){ try{localStorage.setItem(key,JSON.stringify(val));}catch(e){} }
+let COMP_LIB = load(LS_LIB, null) || defaultLib();
+let CANVAS   = load(LS_CANVAS, null) || defaultCanvas();
+let NEXT_WID = 100 + CANVAS.length;
+let NEXT_LID = 1000;
+
+const SIZE_LABEL={'3':'窄','4':'中','6':'半宽','8':'宽','12':'整行'};
+const SIZE_OPTS=['3','4','6','8','12'];
+
+// ── Resolve a component definition (查找) ──
+function libById(id){ return COMP_LIB.find(c=>c.id===id); }
+function libBySrc(src){ return COMP_LIB.find(c=>c.src===src); }
+
+// ── Resolve library id <-> source. After edit, canvas items reference by id, ──
+// but a renamed/recreated id must still map. We resolve widget from lib each render.
+function resolveWidget(c){
+  const def = libById(c.type) || libById(String(c.id)) ;
+  // canvas stores {type: libId}; fall back to legacy 'type' field
+  return def || COMP_LIB.find(x=>x.id===c.type);
+}
+
+// ── KPI mini renderer (from resolved src) ──
+function kpiHtml(src){
+  const ds=DATA_SOURCES[src]; if(!ds||!ds.kpi) return '<div class="muted" style="font-size:12px">数据源无效</div>';
+  const k=ds.kpi; const cls={sales:'accent',avgOrder:'green',repurchase:'purple',compliance:'red'}[src.split('.')[1]]||'accent';
+  const ico={accent:'💰',green:'📈',purple:'🔁',red:'💊'}[cls]||'📊';
+  return `<div class="widget-body kpi-mini">
+    <div class="km-icon" style="background:var(--accent-soft);color:var(--${cls==='accent'?'accent':cls});font-size:18px">${ico}</div>
+    <div><div class="km-label">${ds.label}</div><div class="km-val">${k.val}<span style="font-size:13px;color:var(--text-2);font-weight:500">${k.unit}</span></div>
+    <div class="km-trend ${k.dir==='up'?'up':'down'}">${k.dir==='up'?'▲':'▼'} ${Math.abs(k.trend)}% 较上周</div></div>
+  </div>`;
+}
+
+// ── Chart/table option factory keyed by src ──
+function srcOption(src){
+  const common={tooltip:{trigger:'axis',backgroundColor:'#1a2735',borderColor:'#33465c',textStyle:{color:'#e6edf3'}}};
+  switch(src){
+    case 'chart.t-sales': return {...common, legend:{data:['实际','目标'],textStyle:{color:'#9ab0c8'},top:0}, grid:baseGrid(),
+      xAxis:{type:'category',data:MOCK.salesTrend.weeks,...AXIS}, yAxis:{type:'value',...AXIS},
+      series:[{name:'实际',type:'line',smooth:true,data:MOCK.salesTrend.sales,itemStyle:{color:'#37DCF2'},areaStyle:{color:'rgba(55,220,242,.25)'},lineStyle:{width:2.5}},
+        {name:'目标',type:'line',smooth:true,data:MOCK.salesTrend.target,itemStyle:{color:'#687890'},lineStyle:{type:'dashed'}}]};
+    case 'chart.t-rev':{const d=Array.from({length:14},(_,i)=>`${i+1}日`);const v=d.map((_,i)=>80+Math.sin(i/2)*18+Math.random()*12);
+      return {...common, grid:baseGrid(), xAxis:{type:'category',data:d,...AXIS}, yAxis:{type:'value',...AXIS},
+        series:[{type:'bar',data:v,itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#37DCF2'},{offset:1,color:'#1B6B7A'}]),borderRadius:[3,3,0,0]}}]};}
+    case 'chart.t-follow': return {...common, legend:{data:['已完成','计划'],textStyle:{color:'#9ab0c8'},top:0}, grid:baseGrid(),
+      xAxis:{type:'category',data:MOCK.followup.weekly.days,...AXIS}, yAxis:{type:'value',...AXIS},
+      series:[{name:'已完成',type:'bar',data:MOCK.followup.weekly.done,itemStyle:{color:'#37DCF2',borderRadius:[3,3,0,0]}},
+        {name:'计划',type:'bar',data:MOCK.followup.weekly.plan,itemStyle:{color:'#2a3a4d',borderRadius:[3,3,0,0]}}]};
+    case 'chart.p-cat': return {tooltip:{trigger:'item',backgroundColor:'#1a2735',textStyle:{color:'#e6edf3'},borderColor:'#33465c'},
+      legend:{bottom:0,textStyle:{color:'#9ab0c8',fontSize:10}}, series:[{type:'pie',radius:['38%','64%'],center:['50%','44%'],
+        label:{color:'#e6edf3',fontSize:10,formatter:'{d}%'},data:MOCK.category.map(c=>({name:c.name,value:c.pct})),
+        color:['#37DCF2','#5B9DFF','#B388FF','#3DDC84','#FFB74D','#FF6B6B','#687890']}]};
+    case 'chart.p-layer': return {tooltip:{trigger:'item',backgroundColor:'#1a2735',textStyle:{color:'#e6edf3'},borderColor:'#33465c'},
+      legend:{bottom:0,textStyle:{color:'#9ab0c8',fontSize:10}}, series:[{type:'pie',radius:'60%',center:['50%','44%'],
+        label:{color:'#e6edf3',fontSize:10,formatter:'{b}\n{c}'},data:MOCK.patients.layers.map(l=>({name:l.name,value:l.val,itemStyle:{color:l.color}}))}]};
+    case 'chart.p-age': return {...common, grid:baseGrid(), xAxis:{type:'category',data:MOCK.patients.ageDist.map(a=>a.range),...AXIS}, yAxis:{type:'value',...AXIS},
+      series:[{type:'bar',data:MOCK.patients.ageDist.map(a=>a.val),barWidth:'55%',itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#5B9DFF'},{offset:1,color:'#1B6B7A'}]),borderRadius:[3,3,0,0]}}]};
+    case 'chart.bar-stores':{const st=MOCK.stores.slice().sort((a,b)=>b.sales-a.sales);return {...common,axisPointer:{type:'shadow'},
+      grid:{left:'3%',right:'14%',bottom:'3%',top:'6%',containLabel:true}, xAxis:{type:'value',...AXIS}, yAxis:{type:'category',data:st.map(s=>s.name),...AXIS,axisLabel:{fontSize:10}},
+      series:[{type:'bar',data:st.map(s=>s.sales),barWidth:'55%',itemStyle:{color:new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'#1B6B7A'},{offset:1,color:'#37DCF2'}]),borderRadius:[0,4,4,0]},label:{show:true,position:'right',color:'#9ab0c8',formatter:'{c}万'}}]};}
+    case 'chart.bar-hot':{const p=MOCK.hotProducts;return {...common,axisPointer:{type:'shadow'},
+      grid:{left:'3%',right:'12%',bottom:'3%',top:'6%',containLabel:true}, xAxis:{type:'value',...AXIS}, yAxis:{type:'category',data:p.map(x=>x.name).reverse(),...AXIS,axisLabel:{fontSize:10}},
+      series:[{type:'bar',data:p.map(x=>x.sales).reverse(),barWidth:'55%',itemStyle:{color:'#5B9DFF',borderRadius:[0,4,4,0]},label:{show:true,position:'right',color:'#9ab0c8',formatter:'{c}万'}}]};}
+    case 'table.tbl-inv': return {__table:true, rows:MOCK.inventory.map(i=>{const m={ok:['b-green','充足'],warn:['b-amber','偏低'],dead:['b-red','呆滞'],danger:['b-red','告急'],expiring:['b-amber','临期']}[i.status];return `<tr><td>${i.sku}</td><td class="num">${i.stock}</td><td class="num">${i.turnover}</td><td><span class="badge ${m[0]}">${m[1]}</span></td></tr>`;}).join(''),
+      head:'<tr><th>商品</th><th class="th-num">库存</th><th class="th-num">周转</th><th>状态</th></tr>'};
+    case 'table.tbl-follow': return {__table:true, rows:MOCK.followup.tasks.map(t=>`<tr><td>${t.patient}</td><td>${t.type}</td><td>${t.time}</td><td><span class="badge ${t.priority==='high'?'b-red':t.priority==='mid'?'b-amber':'b-gray'}">${t.priority==='high'?'高':'中'}</span></td></tr>`).join(''),
+      head:'<tr><th>患者</th><th>类型</th><th>时间</th><th>优先级</th></tr>'};
+  }
+  return {__error:true, msg:'该数据源暂无可视化配置'};
+}
+
+// ── Builder view ──
+VIEWS.builder = ()=>`
+  <div class="view" data-view="builder" style="height:calc(100vh - var(--topbar-h) - 48px)">
+    <div class="builder" id="builder">
+      <aside class="comp-lib">
+        <div class="comp-lib-head">组件库<span class="comp-lib-sub">点击 / 拖拽到画布</span></div>
+        <div style="padding:10px 10px 0">
+          <button class="ai-btn" id="btnAI">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v1H7a3 3 0 0 0-3 3v1a3 3 0 0 0 0 6v1a3 3 0 0 0 3 3h2v1a3 3 0 0 0 6 0v-1h2a3 3 0 0 0 3-3v-1a3 3 0 0 0 0-6V9a3 3 0 0 0-3-3h-2V5a3 3 0 0 0-3-3z"/></svg>
+            用 AI 描述需求生成
+          </button>
+        </div>
+        <div class="comp-lib-body" id="libBody"></div>
+        <div style="padding:0 10px 10px">
+          <button class="lib-mgr-btn" id="btnLibMgr">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+            管理组件库 (CRUD)
+          </button>
+        </div>
+      </aside>
+      <div class="canvas-area" id="canvasArea">
+        <div class="canvas-toolbar">
+          <div class="ct-title">我的报表</div>
+          <button class="btn" id="btnReset">重置默认</button>
+          <button class="btn" id="btnClear">清空</button>
+          <button class="btn primary" id="btnSave">保存布局</button>
+        </div>
+        <div class="canvas-grid" id="canvasGrid"></div>
+        <div class="canvas-empty" id="canvasEmpty" style="display:none">
+          <div class="big">📭</div>
+          <div style="font-size:14px;color:var(--text-2);margin-bottom:4px">画布是空的</div>
+          <div style="font-size:12px">从左侧组件库点击或拖拽组件到此处开始搭建</div>
+        </div>
+      </div>
+    </div>
+    <div class="size-menu" id="sizeMenu"></div>
+  </div>
+`;
+VIEWS.builder.charts = ()=>{ renderLib(); renderCanvas(); bindBuilderEvents(); };
+
+// ── Render library (grouped) ──
+function renderLib(){
+  const body=$('#libBody'); if(!body) return;
+  // group by group field, preserve first-seen order
+  const groups=[];
+  COMP_LIB.forEach(c=>{ if(!groups.includes(c.group)) groups.push(c.group); });
+  body.innerHTML = groups.map(g=>{
+    const items=COMP_LIB.filter(c=>c.group===g);
+    return `<div class="lib-group">${g} <span class="muted" style="font-size:10px">(${items.length})</span></div>`+
+      items.map(it=>`
+        <div class="lib-item" draggable="true" data-type="${it.id}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICONS[it.icon]||ICONS.grid}</svg>
+          <span>${it.name}</span><span class="add-plus">+</span>
+        </div>`).join('');
+  }).join('');
+  // (re)bind library interactions
+  $$('.lib-item',body).forEach(item=>{
+    item.addEventListener('click',()=>addComponent(item.dataset.type));
+    item.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/lib',item.dataset.type); e.dataTransfer.effectAllowed='copy'; });
+  });
+}
+
+function renderCanvas(){
+  const grid=$('#canvasGrid'), empty=$('#canvasEmpty'); if(!grid) return;
+  if(CANVAS.length===0){ grid.style.display='none'; empty.style.display='flex'; return; }
+  grid.style.display='grid'; empty.style.display='none';
+  grid.innerHTML = CANVAS.map(c=>{
+    const def=resolveWidget(c); if(!def) return missingWidget(c);
+    return widgetHTML(c,def);
+  }).join('');
+  // init bodies
+  $$('.canvas-widget',grid).forEach(el=>{
+    const c=CANVAS.find(x=>String(x.id)===el.dataset.wid); if(!c) return;
+    const def=resolveWidget(c); if(!def) return;
+    const body=$('.widget-body',el);
+    if(def.kind==='kpi') body.innerHTML=kpiHtml(def.src);
+    else if(def.kind==='chart'||def.kind==='table'){
+      const opt=srcOption(def.src);
+      if(opt.__table){ body.innerHTML=`<div class="tbl-wrap"><table><thead>${opt.head}</thead><tbody>${opt.rows}</tbody></table></div>`; }
+      else if(opt.__error){ body.innerHTML=`<div class="muted" style="font-size:12px;padding:20px;text-align:center">${opt.msg}</div>`; }
+      else{ const ce=$('<div class="chart"></div>'); body.innerHTML=''; body.appendChild(ce);
+        const inst=echarts.init(ce); inst.setOption(opt); charts['w_'+c.id]=inst; }
+    }
+  });
+  bindWidgetEvents();
+  requestAnimationFrame(()=>Object.keys(charts).filter(k=>k.startsWith('w_')).forEach(k=>{try{charts[k].resize()}catch(e){}}));
+}
+
+function missingWidget(c){
+  return `<div class="canvas-widget cw-${c.size||6}" data-wid="${c.id}">
+    <div class="widget-bar"><span class="w-title muted">组件已删除</span></div>
+    <div class="widget-body muted" style="font-size:12px;padding:14px">id=${c.type} 的组件已从库中移除，请删除此区块。</div></div>`;
+}
+
+function widgetHTML(c,def){
+  return `<div class="canvas-widget cw-${c.size}" data-wid="${c.id}">
+    <div class="widget-bar" draggable="true" data-wid="${c.id}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" stroke-width="2">${ICONS[def.icon]||ICONS.grid}</svg>
+      <span class="w-title">${def.name}</span>
+      <span class="w-tag">${SIZE_LABEL[c.size]||'中'}</span>
+      <div class="w-tools">
+        <button class="w-tool" data-act="size" title="调整尺寸"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
+        <button class="w-tool danger" data-act="del" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6"/></svg></button>
+      </div>
+    </div><div class="widget-body"></div></div>`;
+}
+
+/* ============================================================
+   AI COMPONENT GENERATOR (用 AI 描述需求 → 生成组件 + 组装指南)
+   本地意图引擎：基于关键词+表单意图，映射到真实数据源/组件
+   （与 mock-data 一致，离线可用；可平滑替换为真实 LLM）
+   ============================================================ */
+
+// 数据源关键词索引（用于自然语言匹配）
+const AI_KEYWORDS = [
+  // 零售
+  {kw:['销售','销售额','营业额','收入','卖了多少'], src:'kpi.sales', kind:'kpi'},
+  {kw:['客单价','单笔','单次消费'], src:'kpi.avgOrder', kind:'kpi'},
+  {kw:['复购','回头','回购','复购率'], src:'kpi.repurchase', kind:'kpi'},
+  {kw:['销售趋势','收入趋势','销售走势','每周销售','每周收入'], src:'chart.t-sales', kind:'chart'},
+  {kw:['收入日','每日销售','日销售'], src:'chart.t-rev', kind:'chart'},
+  {kw:['品类占比','品类销售','品类分布','销售构成'], src:'chart.p-cat', kind:'chart'},
+  {kw:['门店排行','门店销售','门店对比','门店排名'], src:'chart.bar-stores', kind:'chart'},
+  {kw:['热销','热卖','畅销','商品排行','卖得最好'], src:'chart.bar-hot', kind:'chart'},
+  // 库存
+  {kw:['库存明细','库存表','库存清单','库存列表'], src:'table.tbl-inv', kind:'table'},
+  {kw:['库存'], src:'table.tbl-inv', kind:'table'},
+  // 患者
+  {kw:['患者分层','患者画像','患者分布','rfm','患者构成'], src:'chart.p-layer', kind:'chart'},
+  {kw:['年龄分布','年龄段','患者年龄'], src:'chart.p-age', kind:'chart'},
+  {kw:['依从性','用药依从','依从性率'], src:'kpi.compliance', kind:'kpi'},
+  // 随访
+  {kw:['随访','随访任务','随访执行','回访'], src:'chart.t-follow', kind:'chart'},
+  {kw:['随访任务表','随访明细','随访清单'], src:'table.tbl-follow', kind:'table'},
+];
+
+// 模板看板（"看板类" 意图 → 整套组件 + 组装说明）
+const AI_TEMPLATES = [
+  { match:['经营总览','销售看板','经营看板','经营仪表盘','总览','dashboard','dashboard'],
+    title:'经营总览看板',
+    comps:[['kpi.sales',3],['kpi.avgOrder',3],['kpi.repurchase',3],['kpi.compliance',3],['chart.t-sales',8],['chart.p-cat',4],['chart.bar-stores',6],['chart.bar-hot',6]],
+    guide:['顶部一行放 4 个指标卡（销售额/客单价/复购率/依从性），一眼看清核心 KPI。',
+           '中间左侧用大尺寸(宽8)放销售趋势折线，右侧(半宽4)放品类占比饼图，形成「趋势+结构」对照。',
+           '底部左右各半宽放门店排行与热销商品条形图，定位「谁卖得好、卖什么」。'] },
+  { match:['库存','库存看板','库存管理','库存监控','补货'],
+    title:'库存监控看板',
+    comps:[['chart.t-sales',6],['table.tbl-inv',6],['chart.bar-hot',6],['chart.bar-stores',6]],
+    guide:['左上放销售趋势(半宽6)，帮助判断补货节奏；右上放库存明细表(半宽6)直观看缺货/临期状态。',
+           '底部左侧放热销商品(半宽6)，与库存对照判断「热销是否备足」；右侧放门店排行(半宽6)定位补货优先门店。'] },
+  { match:['患者','患者看板','患者管理','慢病','健康管理'],
+    title:'患者管理看板',
+    comps:[['kpi.compliance',3],['kpi.repurchase',3],['chart.p-layer',4],['chart.p-age',4],['table.tbl-follow',8]],
+    guide:['顶部放依从性与复购率两个指标卡(各窄3)，聚焦患者健康与黏性。',
+           '中间用两个中尺寸(中4)放患者分层与年龄分布，看清「患者是谁」。',
+           '底部用宽尺寸(宽8)放随访任务表，落地到「谁要跟进」。'] },
+  { match:['随访','随访看板','随访管理','回访'],
+    title:'随访运营看板',
+    comps:[['chart.t-follow',6],['kpi.compliance',3],['kpi.repurchase',3],['table.tbl-follow',12]],
+    guide:['顶部左侧放随访执行趋势(半宽6)看完成度；右侧放依从性、复购率指标卡(各窄3)看随访成效。',
+           '下方用整行(整行12)放随访任务表，便于直接派发与跟进。'] },
+];
+
+// 表单意图：决定组件类型（看板/趋势/占比/排行/明细）
+const FORM_INTENTS = [
+  {kw:['看板','仪表盘','dashboard','总览','overview','整体','一套'], form:'dashboard'},
+  {kw:['趋势','走势','变化','走势','trend','随时间','时间'], form:'trend'},
+  {kw:['占比','构成','比例','分布','占比','饼','pie','结构'], form:'pie'},
+  {kw:['排行','排名','top','对比','排序','谁多'], form:'rank'},
+  {kw:['明细','列表','清单','表','记录','table'], form:'table'},
+];
+
+// 类型默认尺寸
+const KIND_SIZE={kpi:3,chart:6,table:8};
+
+// 核心：解析自然语言 → 结果集
+function aiAnalyze(text){
+  const t=text.toLowerCase();
+  const matched=new Map(); // src → {src,kind,name,icon}
+  let reason=[];
+
+  // 1. 关键词匹配数据源
+  AI_KEYWORDS.forEach(rule=>{
+    if(rule.kw.some(k=>t.includes(k.toLowerCase()))){
+      if(!matched.has(rule.src)){
+        const ds=DATA_SOURCES[rule.src];
+        matched.set(rule.src,{src:rule.src, kind:rule.kind, name:ds.label, reason:rule.kw.find(k=>t.includes(k.toLowerCase()))});
+      }
+    }
+  });
+
+  // 2. 模板（看板）匹配 —— 整套方案
+  let template=null;
+  for(const tpl of AI_TEMPLATES){
+    if(tpl.match.some(m=>t.includes(m.toLowerCase()))){
+      // 判断是否"整套"意图（看板/总览/dash 等强信号，或未匹配到单一数据源）
+      const strong=tpl.match.some(m=>['看板','仪表盘','总览','dashboard','overview'].some(s=>m.toLowerCase().includes(s)));
+      if(strong || matched.size===0){ template=tpl; break; }
+    }
+  }
+
+  // 3. 表单意图兜底：若没匹配到具体数据源，按表单意图推荐默认组件
+  if(matched.size===0 && !template){
+    reason.push('未识别到具体业务数据，将按你描述的"形式"推荐通用组件');
+    let form=null;
+    for(const fi of FORM_INTENTS){ if(fi.kw.some(k=>t.includes(k.toLowerCase()))){ form=fi.form; break; } }
+    const fallback={ trend:['chart.t-sales',6], pie:['chart.p-cat',4], rank:['chart.bar-stores',6], table:['table.tbl-inv',8] };
+    if(form && fallback[form]){
+      const [src,size]=fallback[form]; const ds=DATA_SOURCES[src];
+      matched.set(src,{src,kind:src.startsWith('chart')?'chart':'table',name:ds.label,fallback:true});
+    }
+  }
+
+  return { matched:[...matched.values()], template, hasResult: matched.size>0 || !!template };
+}
+
+// 确保库里有对应组件（按 src 查，没有则自动新建一个），返回 libId
+function ensureLibComp(src, kind, suggestedName){
+  const existing=COMP_LIB.find(c=>c.src===src);
+  if(existing) return existing.id;
+  const ds=DATA_SOURCES[src]||{label:suggestedName||'自定义组件'};
+  const comp={id:'ai-'+(NEXT_LID++), group:'AI 生成', name:ds.label, icon: kind==='kpi'?'money':kind==='table'?'table':'trend',
+    size:KIND_SIZE[kind]||6, kind, src};
+  COMP_LIB.push(comp); save(LS_LIB,COMP_LIB); renderLib();
+  return comp.id;
+}
+
+// 把组件加到画布
+function addWidgetBySrc(src, kind, size){
+  const libId=ensureLibComp(src,kind);
+  CANVAS.push({id:NEXT_WID++, type:libId, size:size||KIND_SIZE[kind]||6});
+  save(LS_CANVAS,CANVAS);
+}
+
+/* ── Dialog ── */
+function openAIDialog(){
+  $$('.modal-mask').forEach(m=>m.remove());
+  const mask=$('<div class="ai-mask"></div>');
+  mask.innerHTML=`<div class="ai-dlg">
+    <div class="ai-dlg-head">
+      <div class="ai-orb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0a1628" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v1H7a3 3 0 0 0-3 3v1a3 3 0 0 0 0 6v1a3 3 0 0 0 3 3h2v1a3 3 0 0 0 6 0v-1h2a3 3 0 0 0 3-3v-1a3 3 0 0 0 0-6V9a3 3 0 0 0-3-3h-2V5a3 3 0 0 0-3-3z"/></svg></div>
+      <div><div class="ai-t">AI 组件生成</div><div class="ai-s">描述你想要的功能，AI 自动生成组件并给出看板组装方案</div></div>
+      <button class="m-close" id="aiClose"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="ai-dlg-body">
+      <div class="ai-input-wrap">
+        <textarea class="ai-input" id="aiInput" placeholder="例如：我要一个门店经营看板，能看到销售额、销售趋势，还能对比各门店业绩..."></textarea>
+        <button class="ai-send" id="aiSend"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>生成</button>
+      </div>
+      <div class="ai-suggest">💡 试试这些示例：</div>
+      <div class="ai-chips" id="aiChips">
+        <span class="ai-chip">门店经营总览看板</span>
+        <span class="ai-chip">库存监控，能看缺货和补货</span>
+        <span class="ai-chip">患者分层和年龄分布</span>
+        <span class="ai-chip">随访完成趋势</span>
+        <span class="ai-chip">销售额趋势 + 品类占比</span>
+      </div>
+      <div class="ai-thinking" id="aiThinking"></div>
+      <div class="ai-result" id="aiResult"></div>
+    </div>
+    <div class="ai-dlg-foot" id="aiFoot" style="display:none">
+      <button class="btn" id="aiReinput">重新描述</button>
+      <button class="btn primary" id="aiAddAll"><svg style="width:14px;height:14px;display:inline;vertical-align:-2px;margin-right:5px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>添加全部到画布</button>
+    </div>
+  </div>`;
+  document.body.appendChild(mask); mask.classList.add('show');
+  $('#aiClose').onclick=()=>mask.remove();
+  mask.addEventListener('click',e=>{ if(e.target===mask) mask.remove(); });
+  $$('#aiChips .ai-chip').forEach(c=>c.onclick=()=>{ $('#aiInput').value=c.textContent; runAI(); });
+  $('#aiSend').onclick=runAI;
+  $('#aiInput').addEventListener('keydown',e=>{ if(e.ctrlKey&&e.key==='Enter') runAI(); });
+  let lastItems=[];
+  $('#aiReinput').onclick=()=>{ $('#aiInput').focus(); $('#aiInput').select(); };
+  $('#aiAddAll').onclick=()=>{
+    if(!lastItems||!lastItems.length){ toast('暂无可添加的组件'); return; }
+    let n=0;
+    lastItems.forEach(it=>{ addWidgetBySrc(it.src, it.kind, it.size); n++; });
+    renderCanvas(); toast(`已添加 ${n} 个组件到画布`);
+    mask.remove();
+    // switch to builder view if not already
+    render('builder');
+  };
+
+  function runAI(){
+    const text=$('#aiInput').value.trim();
+    if(!text){ toast('请描述你想要的看板'); return; }
+    const thinking=$('#aiThinking'), result=$('#aiResult'), foot=$('#aiFoot');
+    result.classList.remove('show'); result.innerHTML='';
+    foot.style.display='none';
+    thinking.classList.add('show');
+    // animate thinking steps
+    const steps=['理解你的需求…','匹配业务数据源…','选择可视化形式…','生成组件与组装方案…'];
+    thinking.innerHTML='';
+    let i=0;
+    const showStep=()=>{
+      if(i<steps.length){
+        const line=$('<div class="ai-think-line spin"></div>');
+        line.innerHTML='<span class="ck"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></span>'+steps[i];
+        thinking.appendChild(line);
+        if(i>0){ const prev=thinking.children[i-1]; prev.classList.remove('spin');
+          prev.querySelector('.ck').innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>'; }
+        i++; setTimeout(showStep, 420);
+      } else {
+        const prev=thinking.children[i-1]; prev.classList.remove('spin');
+        prev.querySelector('.ck').innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>';
+        setTimeout(()=>{ thinking.classList.remove('show'); renderAIResult(text); }, 300);
+      }
+    };
+    showStep();
+  }
+
+  function renderAIResult(text){
+    const res=aiAnalyze(text);
+    const box=$('#aiResult');
+    if(!res.hasResult){
+      box.innerHTML=`<div class="ai-guide"><div style="font-size:13px;color:var(--text-2);line-height:1.7">
+        🤔 我没能从描述中识别出明确的业务数据。可尝试包含这些关键词：<b style="color:var(--accent)">销售、库存、患者、随访、趋势、占比、排行、看板</b> 等。</div></div>`;
+      box.classList.add('show'); return;
+    }
+    // 生成组件列表
+    let items=[];
+    if(res.template){
+      res.template.comps.forEach(([src,size])=>{
+        const ds=DATA_SOURCES[src]; const kind=src.split('.')[0];
+        items.push({src, kind, name:ds.label, size, reason:'模板推荐'});
+      });
+    } else {
+      res.matched.forEach(m=>items.push({src:m.src, kind:m.kind, name:m.name, size:KIND_SIZE[m.kind]||6, reason:m.reason||'关键词匹配'}));
+    }
+    // dedupe by src
+    items=items.filter((it,idx,arr)=>arr.findIndex(x=>x.src===it.src)===idx);
+
+    const iconFor=kind=>ICONS[kind==='kpi'?'money':kind==='table'?'table':'trend'];
+    const formLabel={kpi:'指标卡',chart:'图表',table:'表格'};
+
+    box.innerHTML = `
+      <div class="ai-section-label">✦ 已为你生成 <b>${items.length}</b> 个组件</div>
+      ${items.map(it=>`
+        <div class="ai-gen-item">
+          <div class="ag-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${iconFor(it.kind)}</svg></div>
+          <div><div class="ag-name">${it.name}</div><div class="ag-meta">数据源：${it.src} · 命中：${it.reason}</div></div>
+          <span class="ag-tag">${formLabel[it.kind]} · ${SIZE_LABEL[it.size]}</span>
+        </div>`).join('')}
+      ${res.template?`
+        <div class="ai-section-label">📋 看板组装方案：${res.template.title}</div>
+        <div class="ai-guide">
+          ${res.template.guide.map((g,idx)=>`<div class="ag-step"><span class="num">${idx+1}.</span><div>${g}</div></div>`).join('')}
+        </div>`:`
+        <div class="ai-section-label">📋 组装建议</div>
+        <div class="ai-guide">
+          <div class="ag-step"><span class="num">1.</span><div>指标卡(窄)适合放顶部一行，快速呈现关键数字。</div></div>
+          <div class="ag-step"><span class="num">2.</span><div>趋势/占比图表(半宽)放中部，左右对照。</div></div>
+          <div class="ag-step"><span class="num">3.</span><div>明细表(宽/整行)放底部，便于查看与操作。</div></div>
+          <div class="ag-step"><span class="num">4.</span><div>点击下方「添加全部到画布」，再拖拽调整位置与尺寸即可。</div></div>
+        </div>`}
+    `;
+    box.classList.add('show');
+    // expose items for the "add all" footer + show footer
+    lastItems = items;
+    const foot=$('#aiFoot'); if(foot) foot.style.display='flex';
+    // 滚到底部看结果
+    box.parentElement.scrollTop=box.parentElement.scrollHeight;
+  }
+}
+
+function bindBuilderEvents(){
+  const area=$('#canvasArea');
+  area.addEventListener('dragover',e=>{ e.preventDefault(); e.dataTransfer.dropEffect='copy'; });
+  area.addEventListener('drop',e=>{ e.preventDefault(); const t=e.dataTransfer.getData('text/lib'); if(t) addComponent(t); });
+  $('#btnReset').onclick=()=>{ CANVAS=defaultCanvas(); save(LS_CANVAS,CANVAS); renderCanvas(); toast('已恢复默认布局'); };
+  $('#btnClear').onclick=()=>{ CANVAS=[]; save(LS_CANVAS,CANVAS); renderCanvas(); toast('画布已清空'); };
+  $('#btnSave').onclick=()=>{ save(LS_CANVAS,CANVAS); toast('布局已保存到本地 ✓'); };
+  $('#btnLibMgr').onclick=openLibMgr;
+  $('#btnAI').onclick=openAIDialog;
+}
+
+function addComponent(libId){
+  const def=libById(libId); if(!def){ toast('组件不存在'); return; }
+  CANVAS.push({id:NEXT_WID++, type:libId, size:def.size});
+  save(LS_CANVAS,CANVAS); renderCanvas();
+  toast(`已添加「${def.name}」`);
+}
+
+function bindWidgetEvents(){
+  $$('.w-tool').forEach(btn=>{
+    btn.onclick=(e)=>{ e.stopPropagation();
+      const wid=btn.closest('.canvas-widget').dataset.wid;
+      if(btn.dataset.act==='del'){ CANVAS=CANVAS.filter(w=>String(w.id)!==wid); save(LS_CANVAS,CANVAS); renderCanvas(); toast('已删除'); }
+      else if(btn.dataset.act==='size') openSizeMenu(btn,wid);
+    };
+  });
+  let dragId=null;
+  $$('.widget-bar').forEach(bar=>{
+    bar.addEventListener('dragstart',e=>{ if(e.target.closest('.w-tool')){ e.preventDefault(); return; }
+      dragId=bar.dataset.wid; bar.closest('.canvas-widget').classList.add('dragging'); e.dataTransfer.effectAllowed='move'; });
+    bar.addEventListener('dragend',()=>{ $$('.canvas-widget').forEach(w=>w.classList.remove('dragging','drag-over')); });
+  });
+  $$('.canvas-widget').forEach(w=>{
+    w.addEventListener('dragover',e=>{ e.preventDefault(); if(dragId&&w.dataset.wid!==dragId) w.classList.add('drag-over'); });
+    w.addEventListener('dragleave',()=>w.classList.remove('drag-over'));
+    w.addEventListener('drop',e=>{ e.preventDefault(); w.classList.remove('drag-over');
+      if(!dragId||w.dataset.wid===dragId) return;
+      const from=CANVAS.findIndex(x=>String(x.id)===dragId), to=CANVAS.findIndex(x=>String(x.id)===w.dataset.wid);
+      if(from<0||to<0) return; const [m]=CANVAS.splice(from,1); CANVAS.splice(to,0,m); save(LS_CANVAS,CANVAS); renderCanvas();
+    });
+  });
+}
+
+function openSizeMenu(btn,wid){
+  const menu=$('#sizeMenu'); const c=CANVAS.find(x=>String(x.id)===wid); if(!c) return;
+  menu.innerHTML=SIZE_OPTS.map(s=>`<button data-size="${s}" class="${c.size==s?'active':''}">${SIZE_LABEL[s]}</button>`).join('');
+  const r=btn.getBoundingClientRect();
+  menu.style.top=(r.bottom+window.scrollY+4)+'px'; menu.style.left=(r.left+window.scrollX)+'px'; menu.classList.add('show');
+  $$('button',menu).forEach(b=>b.onclick=()=>{ c.size=b.dataset.size; save(LS_CANVAS,CANVAS); renderCanvas(); toast(`尺寸已改为「${SIZE_LABEL[b.dataset.size]}」`); menu.classList.remove('show'); });
+}
+document.addEventListener('click',e=>{ if(!e.target.closest('.w-tool')&&!e.target.closest('.size-menu')) $('#sizeMenu')?.classList.remove('show'); });
+
+/* ============================================================
+   LIBRARY MANAGER (CRUD: 新增/编辑/删除/配置)
+   ============================================================ */
+function iconOpts(sel){ return Object.keys(ICONS).map(k=>`
+  <label><input type="radio" name="icon" value="${k}" ${sel===k?'checked':''}><span>${k}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICONS[k]}</svg></span></label>`).join(''); }
+function srcOpts(kind,sel){
+  return Object.keys(DATA_SOURCES).filter(s=>s.startsWith(kind+'.')).map(s=>
+    `<option value="${s}" ${sel===s?'selected':''}>${DATA_SOURCES[s].label}</option>`).join('');
+}
+function libMgrRow(c){
+  const ds=DATA_SOURCES[c.src]||{label:'—'};
+  const kindLabel={kpi:'指标卡',chart:'图表',table:'表格'}[c.kind]||c.kind;
+  return `<div class="mgr-row" data-id="${c.id}">
+    <div class="mgr-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICONS[c.icon]||ICONS.grid}</svg></div>
+    <div><div class="mgr-name">${c.name}</div><div class="mgr-meta">${c.group} · ${kindLabel} · ${ds.label}</div></div>
+    <div class="mgr-acts">
+      <button data-act="edit" title="编辑/配置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+      <button data-act="dup" title="复制"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+      <button class="del" data-act="del" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6"/></svg></button>
+    </div></div>`;
+}
+
+function openLibMgr(){
+  // avoid stacking: remove any existing manager modal first
+  $$('.modal-mask').forEach(m=>m.remove());
+  const mask=$('<div class="modal-mask"></div>');
+  mask.innerHTML=`<div class="modal">
+    <div class="modal-head">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      <div><div class="m-title">组件库管理</div><div class="m-sub">新增 / 编辑 / 复制 / 删除 · 配置数据源 · 自动持久化</div></div>
+      <button class="m-close" id="mClose"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body" id="mBody"></div>
+    <div class="modal-foot">
+      <span class="m-count" id="mCount"></span>
+      <button class="btn" id="mRestore">恢复默认库</button>
+      <button class="btn primary" id="mAdd"><svg style="width:14px;height:14px;display:inline;vertical-align:-2px;margin-right:4px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>新建组件</button>
+    </div>
+  </div>`;
+  document.body.appendChild(mask);
+  const refreshMgr=()=>{ const list=$('#mBody'); const cnt=COMP_LIB.length;
+    list.innerHTML = cnt?COMP_LIB.map(libMgrRow).join(''):`<div class="mgr-empty">组件库为空，点击「新建组件」添加</div>`;
+    $('#mCount').textContent=`共 ${cnt} 个组件`;
+    // wire row actions
+    $$('.mgr-row',list).forEach(row=>{
+      $$('button',row).forEach(b=>b.onclick=()=>mgrAction(b.dataset.act,row.dataset.id));
+    });
+  };
+  refreshMgr();
+  mask.classList.add('show');
+  $('#mClose').onclick=closeMask;
+  mask.addEventListener('click',e=>{ if(e.target===mask) closeMask(); });
+  $('#mRestore').onclick=()=>{ if(confirm('确定恢复默认组件库？当前自定义组件将丢失。')){ COMP_LIB=defaultLib(); save(LS_LIB,COMP_LIB); renderLib(); refreshMgr(); toast('已恢复默认库'); } };
+  $('#mAdd').onclick=()=>openCompForm(null,refreshMgr);
+  function closeMask(){ mask.remove(); renderLib(); }
+}
+
+function mgrAction(act,id){
+  const c=libById(id); if(!c) return;
+  if(act==='edit') openCompForm(c,()=>{});
+  else if(act==='dup'){
+    const copy={...c, id:'c'+(NEXT_LID++), name:c.name+' 副本'};
+    COMP_LIB.push(copy); save(LS_LIB,COMP_LIB); toast('已复制');
+    openLibMgr(); // refresh
+  }
+  else if(act==='del'){
+    // remove + also remove canvas widgets referencing it
+    if(!confirm(`删除组件「${c.name}」？已添加到画布的同类区块也将标记失效。`)) return;
+    COMP_LIB=COMP_LIB.filter(x=>x.id!==id);
+    save(LS_LIB,COMP_LIB); toast('已删除');
+    openLibMgr();
+  }
+}
+
+function openCompForm(existing, afterSave){
+  const mask=$('<div class="modal-mask"></div>');
+  const c = existing||{ group:'自定义', name:'', icon:'grid', size:6, kind:'chart', src:'chart.t-sales' };
+  const isEdit=!!existing;
+  mask.innerHTML=`<div class="modal">
+    <div class="modal-head">
+      <div class="m-title">${isEdit?'编辑 / 配置组件':'新建组件'}</div>
+      <button class="m-close" id="fClose"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-row"><label class="form-label">组件名称 <span class="req">*</span></label>
+          <input class="input" id="fName" placeholder="如：血糖监测趋势" value="${c.name}"></div>
+        <div class="form-row"><label class="form-label">所属分组</label>
+          <input class="input" id="fGroup" placeholder="如：自定义" value="${c.group}"></div>
+        <div class="form-row full"><label class="form-label">组件类型 <span class="req">*</span></label>
+          <div class="seg" id="fKind">
+            <button data-k="kpi"   class="${c.kind==='kpi'?'active':''}">指标卡</button>
+            <button data-k="chart" class="${c.kind==='chart'?'active':''}">图表</button>
+            <button data-k="table" class="${c.kind==='table'?'active':''}">表格</button>
+          </div></div>
+        <div class="form-row full"><label class="form-label">数据源 <span class="req">*</span>（决定组件展示什么数据）</label>
+          <select class="select" id="fSrc">${srcOpts(c.kind,c.src)}</select></div>
+        <div class="form-row full"><label class="form-label">默认尺寸（放入画布时占据的宽度）</label>
+          <div class="seg" id="fSize">
+            ${SIZE_OPTS.map(s=>`<button data-s="${s}" class="${c.size==s?'active':''}">${SIZE_LABEL[s]}</button>`).join('')}
+          </div></div>
+        <div class="form-row full"><label class="form-label">图标</label>
+          <div class="icon-pick" id="fIcon">${iconOpts(c.icon)}</div></div>
+      </div>
+      <div style="font-size:11px;color:var(--text-3);margin-top:14px;padding:10px;background:var(--surface-2);border-radius:7px">
+        💡 数据源为组件挂接的真实业务数据。同一数据源可被多个组件复用（例如同一销售数据做成大图或小指标卡），实现「形式自由变化」。
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="m-count">${isEdit?'编辑模式':'新建模式'}</span>
+      <button class="btn" id="fCancel">取消</button>
+      <button class="btn primary" id="fSave">${isEdit?'保存修改':'创建组件'}</button>
+    </div>
+  </div>`;
+  document.body.appendChild(mask);
+  mask.classList.add('show');
+  let kind=c.kind, size=c.size, icon=c.icon;
+  // kind segmented → refresh source options
+  $$('#fKind button').forEach(b=>b.onclick=()=>{ kind=b.dataset.k; $$('#fKind button').forEach(x=>x.classList.toggle('active',x===b));
+    $('#fSrc').innerHTML=srcOpts(kind, $('#fSrc').value); });
+  $$('#fSize button').forEach(b=>b.onclick=()=>{ size=b.dataset.s; $$('#fSize button').forEach(x=>x.classList.toggle('active',x===b)); });
+  $$('#fIcon input').forEach(r=>r.onchange=()=>{ icon=r.value; });
+  $('#fClose').onclick=()=>mask.remove();
+  $('#fCancel').onclick=()=>mask.remove();
+  $('#fSave').onclick=()=>{
+    const name=$('#fName').value.trim(), group=$('#fGroup').value.trim()||'自定义', src=$('#fSrc').value;
+    if(!name){ toast('请填写组件名称'); return; }
+    if(!src){ toast('请选择数据源'); return; }
+    if(isEdit){ Object.assign(existing,{name,group,kind,size:Number(size),icon,src}); }
+    else{ COMP_LIB.push({id:'c'+(NEXT_LID++),name,group,kind,size:Number(size),icon,src}); }
+    save(LS_LIB,COMP_LIB); renderLib(); mask.remove(); toast(isEdit?'已保存修改':'已新建组件');
+    // reopen manager list to reflect change
+    if($('#mBody')){ /* still open */ openLibMgr(); }
+    afterSave&&afterSave();
+  };
+}
+
+/* ── toast ── */
+let toastTimer;
+function toast(msg){
+  let t=$('#toast');
+  if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--accent);color:#0a1628;padding:10px 20px;border-radius:8px;font-size:13px;font-weight:600;z-index:9999;box-shadow:0 6px 24px rgba(0,0,0,.4);transition:.25s;opacity:0'; document.body.appendChild(t); }
+  t.textContent=msg; t.style.opacity='1';
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.style.opacity='0',1800);
+}
+
+/* ============================================================
+   ROUTER
+   ============================================================ */
+const TITLES={overview:'经营总览',sales:'销售分析',inventory:'库存管理',patients:'患者管理',followup:'随访管理',ai:'AI 智能洞察',risk:'风险预警',builder:'组件化报表',datamodel:'数据模型'};
+
+function render(view){
+  // dispose old charts
+  Object.values(charts).forEach(c=>{try{c.dispose()}catch(e){}});
+  for(const k in charts) delete charts[k];
+  // stop any running rAF animation loop from the previous view (e.g. risk sphere)
+  const oldCloud=$('#riskCloud'); if(oldCloud&&oldCloud._stop) oldCloud._stop();
+  $('#content').innerHTML = VIEWS[view]();
+  $('#crumbTitle').textContent = TITLES[view];
+  // ★ MUST make view visible BEFORE chart init — ECharts reads container
+  // width/height at init; a hidden (display:none) container has 0 size →
+  // charts collapse to a tiny box and never recover.
+  $$('.view').forEach(v=>v.classList.remove('active'));
+  const el = $(`.view[data-view="${view}"]`);
+  if(el) el.classList.add('active');
+  $$('.nav-item').forEach(n=>n.classList.toggle('active', n.dataset.view===view));
+  // now that layout is real, init charts
+  if(VIEWS[view].charts) VIEWS[view].charts();
+  // ★ double resize on next frame: grid/flex layout may not be settled yet
+  requestAnimationFrame(()=>Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}}));
+}
+
+$$('.nav-item').forEach(n=>n.addEventListener('click',()=>render(n.dataset.view)));
+window.addEventListener('resize',()=>Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}}));
+
+render('overview');
+</script>
+</body>
+</html>
